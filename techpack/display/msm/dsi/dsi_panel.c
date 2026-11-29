@@ -365,6 +365,9 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 #else
 	int rc = 0;
 
+#ifdef CONFIG_MACH_XIAOMI_SDM845
+	if (!panel->tddi_doubleclick_flag)
+#endif
 	rc = dsi_pwr_enable_regulator(&panel->power_info, true);
 	if (rc) {
 		DSI_ERR("[%s] failed to enable vregs, rc=%d\n",
@@ -418,7 +421,11 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 		gpio_set_value(panel->reset_config.disp_en_gpio, 0);
 
 	if (gpio_is_valid(panel->reset_config.reset_gpio) &&
-					!panel->reset_gpio_always_on)
+					!panel->reset_gpio_always_on
+#ifdef CONFIG_MACH_XIAOMI_SDM845
+					&& !panel->tddi_doubleclick_flag
+#endif
+					)
 		gpio_set_value(panel->reset_config.reset_gpio, 0);
 
 	if (gpio_is_valid(panel->reset_config.lcd_mode_sel_gpio))
@@ -437,6 +444,9 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 		       rc);
 	}
 
+#ifdef CONFIG_MACH_XIAOMI_SDM845
+	if (!panel->tddi_doubleclick_flag)
+#endif
 	rc = dsi_pwr_enable_regulator(&panel->power_info, false);
 	if (rc)
 		DSI_ERR("[%s] failed to enable vregs, rc=%d\n",
@@ -3640,6 +3650,18 @@ static void dsi_panel_setup_vm_ops(struct dsi_panel *panel, bool trusted_vm_env)
 	}
 }
 
+#ifdef CONFIG_MACH_XIAOMI_SDM845
+/* beryllium DT2W: touch drivers keep TDDI panel power on while armed */
+static struct dsi_panel *g_dt2w_panel;
+
+void dsi_panel_doubleclick_enable(bool on)
+{
+	if (g_dt2w_panel)
+		g_dt2w_panel->tddi_doubleclick_flag = on;
+}
+EXPORT_SYMBOL(dsi_panel_doubleclick_enable);
+#endif
+
 struct dsi_panel *dsi_panel_get(struct device *parent,
 				struct device_node *of_node,
 				struct device_node *parser_node,
@@ -3792,6 +3814,9 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 
 	mutex_init(&panel->panel_lock);
 
+#ifdef CONFIG_MACH_XIAOMI_SDM845
+	g_dt2w_panel = panel;
+#endif
 	return panel;
 error_vreg_put:
 	(void)dsi_panel_vreg_put(panel);
