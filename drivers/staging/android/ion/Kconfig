@@ -11,4 +11,10 @@ menuconfig ION
 	  If you're not using Android its probably safe to
 	  say N here.
 
+config ION_LEGACY
+	bool "Legacy ion"
+	depends on ION
+	help
+	  Support the pre-4.12 (v1) ION ABI used by old vendor blobs.
+
 source "drivers/staging/android/ion/heaps/Kconfig"

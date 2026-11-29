@@ -26,6 +26,10 @@
 #include <linux/uaccess.h>
 
 #include "ion_private.h"
+#include "compat_ion.h"
+#ifdef CONFIG_ION_LEGACY
+#include "ion_legacy.h"
+#endif
 
 #define ION_CURRENT_ABI_VERSION  2
 
@@ -143,6 +147,11 @@ union ion_ioctl_arg {
 	struct ion_allocation_data allocation;
 	struct ion_heap_query query;
 	u32 ion_abi_version;
+#ifdef CONFIG_ION_LEGACY
+	struct ion_old_allocation_data old_allocation;
+	struct ion_fd_data fd;
+	struct ion_handle_data handle;
+#endif
 };
 
 static int validate_ioctl_arg(unsigned int cmd, union ion_ioctl_arg *arg)
@@ -207,6 +216,31 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	case ION_IOC_ABI_VERSION:
 		data.ion_abi_version = ION_CURRENT_ABI_VERSION;
 		break;
+#ifdef CONFIG_ION_LEGACY
+	/* v1 ABI: handles are dma-buf fds (see ion_legacy.h) */
+	case ION_OLD_IOC_ALLOC:
+	{
+		int fd = ion_alloc_fd(data.old_allocation.len,
+				      data.old_allocation.heap_id_mask,
+				      data.old_allocation.flags);
+		if (fd < 0)
+			return fd;
+		data.old_allocation.handle = fd;
+		break;
+	}
+	case ION_IOC_FREE:
+		/* libion probes with handle 0 and wants -ENOTTY on new ION */
+		if (!data.handle.handle)
+			return -ENOTTY;
+		return 0;
+	case ION_IOC_SHARE:
+	case ION_IOC_MAP:
+		data.fd.fd = data.fd.handle;
+		break;
+	case ION_IOC_IMPORT:
+		data.fd.handle = data.fd.fd;
+		break;
+#endif
 	default:
 		return -ENOTTY;
 	}
@@ -222,7 +256,11 @@ static const struct file_operations ion_fops = {
 	.owner          = THIS_MODULE,
 	.unlocked_ioctl = ion_ioctl,
 #ifdef CONFIG_COMPAT
+#ifdef CONFIG_ION_LEGACY
+	.compat_ioctl	= compat_ion_ioctl,
+#else
 	.compat_ioctl	= ion_ioctl,
+#endif
 #endif
 };
 
