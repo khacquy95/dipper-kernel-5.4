@@ -4260,8 +4260,19 @@ static int fg_gen3_iio_read_raw(struct iio_dev *indio_dev,
 	case PSY_IIO_VOLTAGE_NOW:
 		if (fg->battery_missing)
 			*val1 = 3700000;
-		else
+		else {
+			/*
+			 * A failed SPMI read must not reach healthd as 0 mV
+			 * (BatteryService shuts down); report the last good one.
+			 */
 			rc = fg_get_battery_voltage(fg, val1);
+			if (!rc)
+				fg->last_valid_vbatt_uv = *val1;
+			else if (fg->last_valid_vbatt_uv > 0) {
+				*val1 = fg->last_valid_vbatt_uv;
+				rc = 0;
+			}
+		}
 		break;
 	case PSY_IIO_CURRENT_NOW:
 		rc = fg_get_battery_current(fg, val1);
