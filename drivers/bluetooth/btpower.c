@@ -139,6 +139,26 @@ static struct bt_power bt_vreg_info_wcn399x = {
 	.num_vregs = 5,
 };
 
+/*
+ * WCN3990 described with the legacy 4.19 bluetooth-power binding
+ * ("qca,wcn3990", qca,bt-vdd-*-supply), as used by Xiaomi sdm845 DTs.
+ * Levels/loads mirror beryllium's qca,bt-vdd-*-voltage/current-level
+ * (core = l7 1.8V, pa = l17 1.304V, ldo = l25 3.312V, 1uA), which this
+ * driver does not parse; enable order core, pa, ldo as in 4.19.
+ */
+static struct bt_power bt_vreg_info_wcn3990_qca = {
+	.compatible = "qcom,wcn3990",
+	.vregs = (struct bt_power_vreg_data []) {
+		{NULL, "qca,bt-vdd-core", 1800000, 1800000, 1, false, false,
+			{BT_VDD_CORE_LDO, BT_VDD_CORE_LDO_CURRENT}},
+		{NULL, "qca,bt-vdd-pa",   1304000, 1304000, 1, false, false,
+			{BT_VDD_PA_LDO, BT_VDD_PA_LDO_CURRENT}},
+		{NULL, "qca,bt-vdd-ldo",  3312000, 3312000, 1, false, false,
+			{BT_VDD_LDO, BT_VDD_LDO_CURRENT}},
+	},
+	.num_vregs = 3,
+};
+
 static struct bt_power bt_vreg_info_qca_auto = {
 	.compatible = "qcom,qca-auto-converged",
 	.vregs = (struct bt_power_vreg_data []) {
@@ -185,6 +205,7 @@ static struct bt_power bt_vreg_info_wcn6750 = {
 static const struct of_device_id bt_power_match_table[] = {
 	{	.compatible = "qcom,qca6174", .data = &bt_vreg_info_qca6174},
 	{	.compatible = "qcom,wcn3990", .data = &bt_vreg_info_wcn399x},
+	{	.compatible = "qca,wcn3990", .data = &bt_vreg_info_wcn3990_qca},
 	{	.compatible = "qcom,qca6390", .data = &bt_vreg_info_qca6390},
 	{	.compatible = "qcom,qca6490", .data = &bt_vreg_info_qca6490},
 	{	.compatible = "qcom,wcn6750-bt", .data = &bt_vreg_info_wcn6750},

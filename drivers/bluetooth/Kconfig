@@ -462,4 +462,12 @@ config BTFM_SLIM
 		Say Y here to compile support for Bluetooth slimbus driver
 		into the kernel or say M to compile as a module.
 
+config BTFM_SLIM_WCN3990
+	bool "MSM Bluetooth/FM WCN3990 slimbus test ioctl"
+	depends on BTFM_SLIM=y
+	help
+	  Lets the BT power driver run the WCN3990 slimbus slave init on
+	  the BT_CMD_SLIM_TEST ioctl of /dev/btpower, like 4.19
+	  CONFIG_BTFM_SLIM_WCN3990.
+
 endmenu
