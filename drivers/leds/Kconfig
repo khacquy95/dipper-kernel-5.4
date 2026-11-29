@@ -183,6 +183,14 @@ config LEDS_LM3533
 	  hardware-accelerated blinking with maximum on and off periods of 9.8
 	  and 77 seconds respectively.
 
+config LEDS_LM3644
+	tristate "LED support for LM3644 Chip"
+	depends on LEDS_CLASS && I2C
+	select REGMAP_I2C
+	help
+	  This option enables support for LEDs connected to LM3644
+	  (IR flood LED used for IR face unlock on Xiaomi beryllium).
+
 config LEDS_LM3642
 	tristate "LED support for LM3642 Chip"
 	depends on LEDS_CLASS && I2C
@@ -264,6 +272,14 @@ config LEDS_QTI_FLASH
 
 	  To compile this driver as a module, choose M here: the
 	  module will be called leds-qti-flash.
+
+config LEDS_QPNP_HAPTICS
+	tristate "Haptics support for QPNP PMIC"
+	depends on LEDS_CLASS && MFD_SPMI_PMIC
+	help
+	  This option enables device driver support for the haptics peripheral
+	  found on Qualcomm Technologies, Inc. QPNP PMICs (qcom,qpnp-haptics).
+	  Exposes the vibrator as /sys/class/leds/vibrator.
 
 config LEDS_QPNP_FLASH_V2
 	tristate "Support for QPNP V2 Flash LEDs"
