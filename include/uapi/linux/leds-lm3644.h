@@ -18,6 +18,7 @@
 #define LM3644_PRIVATE_NUM 100
 
 
+#ifdef __KERNEL__
 struct lm3644_platform_data {
 	int tx_gpio;
 	int torch_gpio;
@@ -32,6 +33,7 @@ struct lm3644_platform_data {
 	unsigned int pwm_period_us;
 	unsigned int pwm_duty_us;
 };
+#endif /* __KERNEL__ */
 
 typedef struct {
 	int ito_event;
