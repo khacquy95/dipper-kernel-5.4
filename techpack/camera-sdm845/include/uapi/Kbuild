@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note
+
+# 5.4: exported to usr/include/camera/media (kept out of usr/include/media,
+# which the core include/uapi/media install owns).
