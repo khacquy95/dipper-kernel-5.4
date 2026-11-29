@@ -15,6 +15,9 @@
 #include <linux/input.h>
 #include <linux/of_device.h>
 #include <linux/pm_qos.h>
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+#include <linux/regulator/consumer.h>
+#endif
 #include <sound/core.h>
 #include <sound/soc.h>
 #include <sound/soc-dapm.h>
@@ -166,6 +169,10 @@ struct msm_asoc_mach_data {
 	struct snd_soc_component *component;
 	bool is_afe_config_done;
 	u32 wsa_max_devs;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	struct regulator *us_p_power;
+	struct regulator *us_n_power;
+#endif
 };
 
 struct msm_asoc_wcd93xx_codec {
@@ -376,7 +383,11 @@ static struct tdm_dev_config tdm_cfg[TDM_INTERFACE_MAX * 2]
 /* Default configuration of slimbus channels */
 static struct dev_config slim_rx_cfg[] = {
 	[SLIM_RX_0] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	[SLIM_RX_1] = {SAMPLING_RATE_96KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#else
 	[SLIM_RX_1] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#endif
 	[SLIM_RX_2] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
 	[SLIM_RX_3] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
 	[SLIM_RX_4] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
@@ -387,7 +398,11 @@ static struct dev_config slim_rx_cfg[] = {
 
 static struct dev_config slim_tx_cfg[] = {
 	[SLIM_TX_0] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	[SLIM_TX_1] = {SAMPLING_RATE_96KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#else
 	[SLIM_TX_1] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
+#endif
 	[SLIM_TX_2] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
 	[SLIM_TX_3] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
 	[SLIM_TX_4] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
@@ -501,6 +516,9 @@ static const char *const mi2s_ch_text[] = {"One", "Two", "Three", "Four",
 					   "Eight"};
 static const char *const hifi_text[] = {"Off", "On"};
 static const char *const qos_text[] = {"Disable", "Enable"};
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+static const char *const ultrasound_power_text[] = {"Off", "On"};
+#endif
 
 static SOC_ENUM_SINGLE_EXT_DECL(slim_0_rx_chs, slim_rx_ch_text);
 static SOC_ENUM_SINGLE_EXT_DECL(slim_2_rx_chs, slim_rx_ch_text);
@@ -568,6 +586,13 @@ static SOC_ENUM_SINGLE_EXT_DECL(aux_pcm_rx_format, bit_format_text);
 static SOC_ENUM_SINGLE_EXT_DECL(aux_pcm_tx_format, bit_format_text);
 static SOC_ENUM_SINGLE_EXT_DECL(hifi_function, hifi_text);
 static SOC_ENUM_SINGLE_EXT_DECL(qos_vote, qos_text);
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+static SOC_ENUM_SINGLE_EXT_DECL(slim_3_tx_chs, slim_tx_ch_text);
+static SOC_ENUM_SINGLE_EXT_DECL(slim_3_tx_format, bit_format_text);
+static SOC_ENUM_SINGLE_EXT_DECL(slim_3_tx_sample_rate, slim_sample_rate_text);
+static SOC_ENUM_SINGLE_EXT_DECL(ultrasound_power, ultrasound_power_text);
+static int ultrasound_power_state;
+#endif
 
 static int msm_hifi_control;
 static int qos_vote_status;
@@ -593,9 +618,15 @@ static struct wcd_mbhc_config wcd_mbhc_cfg = {
 	.swap_gnd_mic = NULL,
 	.hs_ext_micbias = true,
 	.key_code[0] = KEY_MEDIA,
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	.key_code[1] = BTN_1,
+	.key_code[2] = BTN_2,
+	.key_code[3] = 0,
+#else
 	.key_code[1] = KEY_VOICECOMMAND,
 	.key_code[2] = KEY_VOLUMEUP,
 	.key_code[3] = KEY_VOLUMEDOWN,
+#endif
 	.key_code[4] = 0,
 	.key_code[5] = 0,
 	.key_code[6] = 0,
@@ -809,6 +840,10 @@ static int slim_get_port_idx(struct snd_kcontrol *kcontrol)
 		port_id = SLIM_TX_0;
 	else if (strnstr(kcontrol->id.name, "SLIM_1_TX", sizeof("SLIM_1_TX")))
 		port_id = SLIM_TX_1;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	else if (strnstr(kcontrol->id.name, "SLIM_3_TX", sizeof("SLIM_3_TX")))
+		port_id = SLIM_TX_3;
+#endif
 	else {
 		pr_err("%s: unsupported channel: %s",
 			__func__, kcontrol->id.name);
@@ -2935,6 +2970,57 @@ static int msm_qos_ctl_put(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+static int ultrasound_power_get(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
+{
+	ucontrol->value.integer.value[0] = ultrasound_power_state;
+	return 0;
+}
+
+static int ultrasound_power_put(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct msm_asoc_mach_data *pdata =
+				snd_soc_card_get_drvdata(component->card);
+	int on = ucontrol->value.integer.value[0];
+
+	pr_debug("%s: ultrasound power %d\n", __func__, on);
+	if (on == ultrasound_power_state)
+		return 0;
+	ultrasound_power_state = on;
+
+	if (on) {
+		if (pdata->us_p_power && regulator_enable(pdata->us_p_power))
+			pr_err("%s: us_p_power enable failed\n", __func__);
+		if (pdata->us_n_power && regulator_enable(pdata->us_n_power))
+			pr_err("%s: us_n_power enable failed\n", __func__);
+	} else {
+		if (pdata->us_p_power)
+			regulator_disable(pdata->us_p_power);
+		if (pdata->us_n_power)
+			regulator_disable(pdata->us_n_power);
+	}
+	return 0;
+}
+
+static int usbhs_direction_get(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct msm_asoc_mach_data *pdata = NULL;
+
+	ucontrol->value.integer.value[0] = 0;
+	if (component && component->card)
+		pdata = snd_soc_card_get_drvdata(component->card);
+	if (pdata && pdata->usbc_en2_gpio > 0)
+		ucontrol->value.integer.value[0] =
+			gpio_get_value_cansleep(pdata->usbc_en2_gpio);
+	return 0;
+}
+#endif
+
 static const struct snd_kcontrol_new msm_snd_controls[] = {
 	SOC_ENUM_EXT("SLIM_0_RX Channels", slim_0_rx_chs,
 			msm_slim_rx_ch_get, msm_slim_rx_ch_put),
@@ -3183,6 +3269,18 @@ static const struct snd_kcontrol_new msm_snd_controls[] = {
 			msm_qos_ctl_put),
 	SOC_SINGLE_MULTI_EXT("TDM Slot Map", SND_SOC_NOPM, 0, 255, 0, 4,
 			NULL, tdm_slot_map_put),
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	SOC_ENUM_EXT("Ultrasound Power", ultrasound_power,
+			ultrasound_power_get, ultrasound_power_put),
+	SOC_SINGLE_EXT("USB Headset Direction", 0, 0, UINT_MAX, 0,
+			usbhs_direction_get, NULL),
+	SOC_ENUM_EXT("SLIM_3_TX Channels", slim_3_tx_chs,
+			msm_slim_tx_ch_get, msm_slim_tx_ch_put),
+	SOC_ENUM_EXT("SLIM_3_TX Format", slim_3_tx_format,
+			slim_tx_bit_format_get, slim_tx_bit_format_put),
+	SOC_ENUM_EXT("SLIM_3_TX SampleRate", slim_3_tx_sample_rate,
+			slim_tx_sample_rate_get, slim_tx_sample_rate_put),
+#endif
 };
 
 static int msm_snd_enable_codec_ext_clk(struct snd_soc_component *component,
@@ -3301,6 +3399,9 @@ static const struct snd_soc_dapm_widget msm_dapm_widgets[] = {
 	SND_SOC_DAPM_MIC("ANCRight Headset Mic", NULL),
 	SND_SOC_DAPM_MIC("ANCLeft Headset Mic", NULL),
 	SND_SOC_DAPM_MIC("Analog Mic5", NULL),
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	SND_SOC_DAPM_MIC("Headset Mic2", NULL),
+#endif
 
 	SND_SOC_DAPM_MIC("Digital Mic0", NULL),
 	SND_SOC_DAPM_MIC("Digital Mic1", NULL),
@@ -4050,6 +4151,10 @@ static int msm_audrx_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_ignore_suspend(dapm, "Digital Mic4");
 	snd_soc_dapm_ignore_suspend(dapm, "Digital Mic5");
 	snd_soc_dapm_ignore_suspend(dapm, "Analog Mic5");
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	snd_soc_dapm_ignore_suspend(dapm, "AMIC2");
+	snd_soc_dapm_ignore_suspend(dapm, "Headset Mic2");
+#endif
 	snd_soc_dapm_ignore_suspend(dapm, "MADINPUT");
 	snd_soc_dapm_ignore_suspend(dapm, "MAD_CPE_INPUT");
 	snd_soc_dapm_ignore_suspend(dapm, "MAD_CPE_OUT1");
@@ -4162,6 +4267,15 @@ static void *def_tavil_mbhc_cal(void)
 		(sizeof(btn_cfg->_v_btn_low[0]) * btn_cfg->num_btn);
 
 	btn_high[0] = 75;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	btn_high[1] = 260;
+	btn_high[2] = 750;
+	btn_high[3] = 750;
+	btn_high[4] = 750;
+	btn_high[5] = 750;
+	btn_high[6] = 750;
+	btn_high[7] = 750;
+#else
 #ifdef CONFIG_ARCH_SONY_TAMA
 	btn_high[1] = 137;
 #else
@@ -4173,6 +4287,7 @@ static void *def_tavil_mbhc_cal(void)
 	btn_high[5] = 500;
 	btn_high[6] = 500;
 	btn_high[7] = 500;
+#endif
 
 	return tavil_wcd_cal;
 }
@@ -4242,6 +4357,10 @@ static int msm_snd_hw_params(struct snd_pcm_substream *substream,
 			user_set_tx_ch = slim_tx_cfg[1].channels;
 		else if (dai_link->id == MSM_BACKEND_DAI_SLIMBUS_4_TX)
 			user_set_tx_ch = msm_vi_feed_tx_ch;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+		else if (dai_link->id == MSM_BACKEND_DAI_SLIMBUS_3_TX)
+			user_set_tx_ch = slim_tx_cfg[3].channels;
+#endif
 		else
 			user_set_tx_ch = tx_ch_cnt;
 
@@ -5453,6 +5572,32 @@ static struct snd_soc_dai_link msm_common_dai_links[] = {
 		.ignore_pmdown_time = 1,
 		SND_SOC_DAILINK_REG(slimbus8_hostless),
 	},
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	{
+		.name = "Quaternary MI2S_RX Hostless Playback",
+		.stream_name = "Quaternary MI2S_RX Hostless Playback",
+		.dynamic = 1,
+		.dpcm_playback = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			    SND_SOC_DPCM_TRIGGER_POST},
+		.no_host_mode = SND_SOC_DAI_LINK_NO_HOST,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(quat_mi2s_rx_hostless),
+	},
+	{
+		.name = "Quaternary MI2S_TX Hostless Capture",
+		.stream_name = "Quaternary MI2S_TX Hostless Capture",
+		.dynamic = 1,
+		.dpcm_capture = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			    SND_SOC_DPCM_TRIGGER_POST},
+		.no_host_mode = SND_SOC_DAI_LINK_NO_HOST,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(quat_mi2s_tx_hostless),
+	},
+#endif
 };
 
 static struct snd_soc_dai_link msm_tavil_fe_dai_links[] = {
@@ -6051,6 +6196,9 @@ static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 	{
 		.name = LPASS_BE_QUAT_MI2S_RX,
 		.stream_name = "Quaternary MI2S Playback",
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_CBS_CFS,
+#endif
 		.no_pcm = 1,
 		.dpcm_playback = 1,
 		.id = MSM_BACKEND_DAI_QUATERNARY_MI2S_RX,
@@ -6838,6 +6986,41 @@ static int msm_audio_ssr_register(struct device *dev)
 	return ret;
 }
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+/*
+ * The TAS2559 sits on a QUP I2C bus without an alias, so its "<bus>-004c"
+ * name is not stable on 5.4: bind the QUAT_MI2S_RX codec by DT node.
+ */
+static void msm_bind_tas2559_codec(struct snd_soc_card *card)
+{
+	struct device_node *np;
+	bool used = false;
+	int i;
+
+	np = of_find_compatible_node(NULL, NULL, "ti,tas2559");
+	if (!np || !of_device_is_available(np)) {
+		dev_err(card->dev, "%s: no ti,tas2559 node\n", __func__);
+		of_node_put(np);
+		return;
+	}
+
+	for (i = 0; i < card->num_links; i++) {
+		struct snd_soc_dai_link_component *codec = card->dai_link[i].codecs;
+
+		/* codecs[] is static: already bound on an earlier (deferred) probe */
+		if (card->dai_link[i].id != MSM_BACKEND_DAI_QUATERNARY_MI2S_RX ||
+		    !codec || codec->of_node || !codec->dai_name ||
+		    strcmp(codec->dai_name, "tas2559 ASI1"))
+			continue;
+		codec->of_node = np;
+		codec->name = NULL;
+		used = true;
+	}
+	if (!used)
+		of_node_put(np);
+}
+#endif
+
 static int msm_asoc_machine_probe(struct platform_device *pdev)
 {
 	struct snd_soc_card *card;
@@ -6909,6 +7092,9 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 		goto err;
 	}
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	msm_bind_tas2559_codec(card);
+#endif
 	ret = msm_populate_dai_link_component_of_node(card);
 	if (ret) {
 		ret = -EPROBE_DEFER;
@@ -7026,6 +7212,25 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev,
 			"%s: Registration with SND event FWK failed ret = %d\n",
 			__func__, ret);
+
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	pdata->usbc_en2_gpio = of_get_named_gpio(card->dev->of_node,
+				    "qcom,usbc-analog-en2-gpio", 0);
+
+	pdata->us_p_power = devm_regulator_get_optional(&pdev->dev,
+							"vreg_pa_p_5p0");
+	if (IS_ERR(pdata->us_p_power)) {
+		dev_info(&pdev->dev, "ultrasound p power can't be found\n");
+		pdata->us_p_power = NULL;
+	}
+
+	pdata->us_n_power = devm_regulator_get_optional(&pdev->dev,
+							"vreg_pa_n_5p0");
+	if (IS_ERR(pdata->us_n_power)) {
+		dev_info(&pdev->dev, "ultrasound n power can't be found\n");
+		pdata->us_n_power = NULL;
+	}
+#endif
 
 	/* Add QoS request for audio tasks */
 	msm_audio_add_qos_request();

@@ -185,6 +185,18 @@ SND_SOC_DAILINK_DEFS(slimbus8_hostless,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-hostless")));
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+SND_SOC_DAILINK_DEFS(quat_mi2s_rx_hostless,
+	DAILINK_COMP_ARRAY(COMP_CPU("QUAT_MI2S_RX_HOSTLESS")),
+	DAILINK_COMP_ARRAY(COMP_DUMMY()),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-hostless")));
+
+SND_SOC_DAILINK_DEFS(quat_mi2s_tx_hostless,
+	DAILINK_COMP_ARRAY(COMP_CPU("QUAT_MI2S_TX_HOSTLESS")),
+	DAILINK_COMP_ARRAY(COMP_DUMMY()),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-hostless")));
+#endif
+
 SND_SOC_DAILINK_DEFS(lpass_be_slimbus_4_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16393")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_vifeedback")),
@@ -343,15 +355,29 @@ SND_SOC_DAILINK_DEFS(slimbus_0_tx,
 		COMP_CODEC("msm-stub-codec.1", "msm-stub-tx")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+SND_SOC_DAILINK_DEFS(slimbus_1_rx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16386")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_rx2")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#else
 SND_SOC_DAILINK_DEFS(slimbus_1_rx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16386")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_rx1")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#endif
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+SND_SOC_DAILINK_DEFS(slimbus_1_tx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16387")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_tx2")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#else
 SND_SOC_DAILINK_DEFS(slimbus_1_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16387")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_tx3")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#endif
 
 SND_SOC_DAILINK_DEFS(slimbus_2_rx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16388")),
@@ -363,10 +389,17 @@ SND_SOC_DAILINK_DEFS(slimbus_3_rx,
 	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_rx1")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+SND_SOC_DAILINK_DEFS(slimbus_3_tx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16391")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_tx3")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#else
 SND_SOC_DAILINK_DEFS(slimbus_3_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16391")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("tavil_codec", "tavil_tx1")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#endif
 
 SND_SOC_DAILINK_DEFS(slimbus_4_rx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16392")),
@@ -450,10 +483,18 @@ SND_SOC_DAILINK_DEFS(tert_mi2s_tx,
 	DAILINK_COMP_ARRAY(COMP_CODEC("msm-stub-codec.1", "msm-stub-tx")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+/* TAS2559/TAS2560 speaker amp; codec of_node is resolved at probe */
+SND_SOC_DAILINK_DEFS(quat_mi2s_rx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.6")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tas2559.2-004c", "tas2559 ASI1")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#else
 SND_SOC_DAILINK_DEFS(quat_mi2s_rx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.6")),
 	DAILINK_COMP_ARRAY(COMP_CODEC("msm-stub-codec.1", "msm-stub-rx")),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#endif
 
 SND_SOC_DAILINK_DEFS(quat_mi2s_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.7")),

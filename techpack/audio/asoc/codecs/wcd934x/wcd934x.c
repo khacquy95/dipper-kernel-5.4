@@ -6625,6 +6625,39 @@ static SOC_ENUM_SINGLE_DECL(cf_int8_1_enum, WCD934X_CDC_RX8_RX_PATH_CFG2, 0,
 static SOC_ENUM_SINGLE_DECL(cf_int8_2_enum, WCD934X_CDC_RX8_RX_PATH_MIX_CFG, 2,
 							rx_cf_text);
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+static int codec_version_get(struct snd_kcontrol *kcontrol,
+			     struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
+
+	switch (tavil->wcd9xxx->version) {
+	case TAVIL_VERSION_WCD9340_1_0:
+		ucontrol->value.integer.value[0] = 1;
+		break;
+	case TAVIL_VERSION_WCD9341_1_0:
+		ucontrol->value.integer.value[0] = 2;
+		break;
+	case TAVIL_VERSION_WCD9340_1_1:
+		ucontrol->value.integer.value[0] = 3;
+		break;
+	case TAVIL_VERSION_WCD9341_1_1:
+		ucontrol->value.integer.value[0] = 4;
+		break;
+	default:
+		ucontrol->value.integer.value[0] = 0;
+		dev_warn(component->dev, "%s: Invalid codec version %d\n",
+			 __func__, tavil->wcd9xxx->version);
+	}
+	return 0;
+}
+
+static const char *const codec_version_text[] = {"Unknown", "WCD9340_v1.0",
+	"WCD9341_v1.0", "WCD9340_v1.1", "WCD9341_v1.1"};
+static SOC_ENUM_SINGLE_EXT_DECL(codec_version, codec_version_text);
+#endif
+
 static const struct snd_kcontrol_new tavil_snd_controls[] = {
 	SOC_ENUM_EXT("EAR PA Gain", tavil_ear_pa_gain_enum,
 		tavil_ear_pa_gain_get, tavil_ear_pa_gain_put),
@@ -6855,6 +6888,10 @@ static const struct snd_kcontrol_new tavil_snd_controls[] = {
 		tavil_amic_pwr_lvl_get, tavil_amic_pwr_lvl_put),
 	SOC_ENUM_EXT("AMIC_5_6 PWR MODE", amic_pwr_lvl_enum,
 		tavil_amic_pwr_lvl_get, tavil_amic_pwr_lvl_put),
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	SOC_ENUM_EXT("Codec Version", codec_version,
+		codec_version_get, NULL),
+#endif
 };
 
 static int tavil_dec_enum_put(struct snd_kcontrol *kcontrol,

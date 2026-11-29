@@ -124,6 +124,14 @@ static uint32_t voc_session_id = ALL_SESSION_VSID;
 static int vi_lch_port;
 static int vi_rch_port;
 static int msm_route_ext_ec_ref;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+/* Xiaomi: separate voice/voip ext EC and wakeup/voip EC ref states */
+static int voice_ext_ec_ref;
+static int voip_ext_ec_ref;
+static int wakeup_ext_ec_ref;
+static int voip_ext_ec_common_ref;
+static bool state_rx;
+#endif
 static bool is_custom_stereo_on;
 static bool is_ds2_on;
 static bool ffecns_freeze_event;
@@ -6217,6 +6225,9 @@ static int get_ec_ref_port_id(int value, int *index)
 	case 0:
 		*index = 0;
 		port_id = AFE_PORT_INVALID;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+		state_rx = false;
+#endif
 		break;
 	case 1:
 		*index = 1;
@@ -6406,6 +6417,9 @@ static int get_ec_ref_port_id(int value, int *index)
 		*index = 0; /* NONE */
 		pr_err("%s: Invalid value %d\n", __func__, value);
 		port_id = AFE_PORT_INVALID;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+		state_rx = false;
+#endif
 		break;
 	}
 
@@ -6805,9 +6819,21 @@ static const struct snd_kcontrol_new ec_ref_param_controls[] = {
 static int msm_routing_ec_ref_rx_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	struct snd_soc_dapm_widget *widget =
+		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
+
 	pr_debug("%s: ec_ref_rx  = %d", __func__, msm_route_ec_ref_rx);
 	mutex_lock(&routing_lock);
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	if (!strcmp(widget->name, "AUDIO_REF_EC_UL10 MUX"))
+		ucontrol->value.integer.value[0] = voip_ext_ec_common_ref;
+	else
+		ucontrol->value.integer.value[0] = wakeup_ext_ec_ref;
+#else
 	ucontrol->value.integer.value[0] = msm_route_ec_ref_rx;
+#endif
 	mutex_unlock(&routing_lock);
 
 	return 0;
@@ -6823,10 +6849,29 @@ static int msm_routing_ec_ref_rx_put(struct snd_kcontrol *kcontrol,
 	struct snd_soc_dapm_update *update = NULL;
 
 	mutex_lock(&routing_lock);
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	state_rx = true;
+	msm_ec_ref_port_id = get_ec_ref_port_id(value, &msm_route_ec_ref_rx);
+	pr_debug("%s: msm_route_ec_ref_rx = %d\n",
+	    __func__, msm_route_ec_ref_rx);
+
+	if (!strcmp(widget->name, "AUDIO_REF_EC_UL10 MUX"))
+		voip_ext_ec_common_ref = msm_route_ec_ref_rx;
+	else
+		wakeup_ext_ec_ref = msm_route_ec_ref_rx;
+
+	/* only drop the EC ref when neither user still needs it */
+	if (!state_rx && (wakeup_ext_ec_ref || voip_ext_ec_common_ref)) {
+		mutex_unlock(&routing_lock);
+		return 0;
+	}
+	adm_ec_ref_rx_id(msm_ec_ref_port_id);
+#else
 	msm_ec_ref_port_id = get_ec_ref_port_id(value, &msm_route_ec_ref_rx);
 	adm_ec_ref_rx_id(msm_ec_ref_port_id);
 	pr_debug("%s: msm_route_ec_ref_rx = %d\n",
 	    __func__, msm_route_ec_ref_rx);
+#endif
 	mutex_unlock(&routing_lock);
 
 	snd_soc_dapm_mux_update_power(widget->dapm, kcontrol,
@@ -6918,10 +6963,22 @@ static const struct snd_kcontrol_new ext_ec_ref_mux_ul30 =
 static int msm_routing_ext_ec_get(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	struct snd_soc_dapm_widget *widget =
+		snd_soc_dapm_kcontrol_widget(kcontrol);
+#endif
+
 	pr_debug("%s: ext_ec_ref_rx  = %x\n", __func__, msm_route_ext_ec_ref);
 
 	mutex_lock(&routing_lock);
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	if (!strcmp(widget->name, "VOC_EXT_EC MUX"))
+		ucontrol->value.integer.value[0] = voice_ext_ec_ref;
+	else
+		ucontrol->value.integer.value[0] = voip_ext_ec_ref;
+#else
 	ucontrol->value.integer.value[0] = msm_route_ext_ec_ref;
+#endif
 	mutex_unlock(&routing_lock);
 	return 0;
 }
@@ -6984,6 +7041,18 @@ static int msm_routing_ext_ec_put(struct snd_kcontrol *kcontrol,
 	pr_debug("%s: val = %d ext_ec_ref_port_id = 0x%0x state = %d\n",
 		 __func__, msm_route_ext_ec_ref, ext_ec_ref_port_id, state);
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	if (!strcmp(widget->name, "VOC_EXT_EC MUX"))
+		voice_ext_ec_ref = msm_route_ext_ec_ref;
+	else
+		voip_ext_ec_ref = msm_route_ext_ec_ref;
+
+	/* only clear the ext EC port when neither voice nor voip uses it */
+	if (!state && (voice_ext_ec_ref || voip_ext_ec_ref)) {
+		mutex_unlock(&routing_lock);
+		return ret;
+	}
+#endif
 	if (!voc_set_ext_ec_ref_port_id(ext_ec_ref_port_id, state)) {
 		mutex_unlock(&routing_lock);
 		snd_soc_dapm_mux_update_power(widget->dapm, kcontrol, mux, e,
@@ -7008,6 +7077,12 @@ static const struct soc_enum msm_route_ext_ec_ref_rx_enum[] = {
 static const struct snd_kcontrol_new voc_ext_ec_mux =
 	SOC_DAPM_ENUM_EXT("VOC_EXT_EC MUX Mux", msm_route_ext_ec_ref_rx_enum[0],
 			  msm_routing_ext_ec_get, msm_routing_ext_ec_put);
+
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+static const struct snd_kcontrol_new voip_ext_ec_mux =
+	SOC_DAPM_ENUM_EXT("VOIP_EXT_EC MUX Mux", msm_route_ext_ec_ref_rx_enum[0],
+			  msm_routing_ext_ec_get, msm_routing_ext_ec_put);
+#endif
 
 static const struct snd_kcontrol_new pri_spdif_rx_mixer_controls[] = {
 	SOC_DOUBLE_EXT("MultiMedia1", SND_SOC_NOPM,
@@ -34021,6 +34096,10 @@ static const struct snd_soc_dapm_widget msm_qdsp6_widgets[] = {
 				&wsa_rx_0_vi_fb_rch_mux),
 	SND_SOC_DAPM_MUX("VOC_EXT_EC MUX", SND_SOC_NOPM, 0, 0,
 			 &voc_ext_ec_mux),
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	SND_SOC_DAPM_MUX("VOIP_EXT_EC MUX", SND_SOC_NOPM, 0, 0,
+			 &voip_ext_ec_mux),
+#endif
 	SND_SOC_DAPM_MUX("AUDIO_REF_EC_UL1 MUX", SND_SOC_NOPM, 0, 0,
 		&ext_ec_ref_mux_ul1),
 	SND_SOC_DAPM_MUX("AUDIO_REF_EC_UL2 MUX", SND_SOC_NOPM, 0, 0,
@@ -36757,6 +36836,13 @@ static const struct snd_soc_dapm_route intercon[] = {
 	{"VOIP_UL", NULL, "VOC_EXT_EC MUX"},
 	{"VOICEMMODE1_UL", NULL, "VOC_EXT_EC MUX"},
 	{"VOICEMMODE2_UL", NULL, "VOC_EXT_EC MUX"},
+
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	{"VOIP_EXT_EC MUX", "SLIM_1_TX", "SLIMBUS_1_TX"},
+	{"VOIP_UL", NULL, "VOIP_EXT_EC MUX"},
+	{"VOICEMMODE1_UL", NULL, "VOIP_EXT_EC MUX"},
+	{"VOICEMMODE2_UL", NULL, "VOIP_EXT_EC MUX"},
+#endif
 
 	{"AUDIO_REF_EC_UL1 MUX", "SLIM_1_TX", "SLIMBUS_1_TX"},
 	{"AUDIO_REF_EC_UL10 MUX", "SLIM_1_TX", "SLIMBUS_1_TX"},
@@ -41756,6 +41842,12 @@ static const struct snd_soc_dapm_route intercon_mi2s[] = {
 	{"VOC_EXT_EC MUX", "QUAT_MI2S_TX", "QUAT_MI2S_TX"},
 	{"VOC_EXT_EC MUX", "QUIN_MI2S_TX", "QUIN_MI2S_TX"},
 	{"VOC_EXT_EC MUX", "SENARY_MI2S_TX", "SENARY_MI2S_TX"},
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	{"VOIP_EXT_EC MUX", "PRI_MI2S_TX", "PRI_MI2S_TX"},
+	{"VOIP_EXT_EC MUX", "SEC_MI2S_TX", "SEC_MI2S_TX"},
+	{"VOIP_EXT_EC MUX", "TERT_MI2S_TX", "TERT_MI2S_TX"},
+	{"VOIP_EXT_EC MUX", "QUAT_MI2S_TX", "QUAT_MI2S_TX"},
+#endif
 
 	{"AUDIO_REF_EC_UL1 MUX", "PRI_MI2S_TX", "PRI_MI2S_TX"},
 	{"AUDIO_REF_EC_UL1 MUX", "SEC_MI2S_TX", "SEC_MI2S_TX"},
