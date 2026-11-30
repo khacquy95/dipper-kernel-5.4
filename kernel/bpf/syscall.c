@@ -158,6 +158,17 @@ void *bpf_map_area_alloc(u64 size, int numa_node)
 					   flags, __builtin_return_address(0));
 }
 
+/* AKEDORE Neo: upstream v5.5 fc9702273e2e - page-aligned, user-mappable map memory (BPF_F_MMAPABLE arrays).
+ * kmalloc()'ed memory can't be mmap()'ed: vmalloc_user() returns zeroed VM_USERMAP memory (one NUMA node here).
+ */
+void *bpf_map_area_mmapable_alloc(u64 size, int numa_node)
+{
+	if (size >= SIZE_MAX || !PAGE_ALIGNED(size))
+		return NULL;
+
+	return vmalloc_user(size);
+}
+
 void bpf_map_area_free(void *area)
 {
 	kvfree(area);
