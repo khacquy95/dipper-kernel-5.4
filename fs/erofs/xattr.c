@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (C) 2017-2018 HUAWEI, Inc.
- *             http://www.huawei.com/
- * Created by Gao Xiang <gaoxiang25@huawei.com>
+ *             https://www.huawei.com/
  */
 #include <linux/security.h>
 #include "xattr.h"
@@ -472,7 +471,7 @@ int erofs_getxattr(struct inode *inode, int index,
 static int erofs_xattr_generic_get(const struct xattr_handler *handler,
 				   struct dentry *unused, struct inode *inode,
 				   const char *name, void *buffer, size_t size,
-				   int flags)
+				   int flags)	/* Android 5.4 xattr_handler->get has flags */
 {
 	struct erofs_sb_info *const sbi = EROFS_I_SB(inode);
 
@@ -710,4 +709,3 @@ struct posix_acl *erofs_get_acl(struct inode *inode, int type)
 	return acl;
 }
 #endif
-
