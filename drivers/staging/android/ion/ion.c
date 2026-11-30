@@ -331,7 +331,13 @@ static int ion_assign_heap_id(struct ion_heap *heap, struct ion_device *dev)
 	if (id_bit < 0) {
 		if (heap->id) {
 			id_bit = __ffs(heap->id);
-			if (id_bit < start_bit || id_bit > end_bit)
+			/*
+			 * AKEDORE Neo: msm DT heaps (qseecom 27, qseecom_ta 19, adsp 22, ...) are CMA/DMA-type heaps with
+			 * fixed legacy ids outside the GKI DMA range (1..8). Vendor userspace (QSEECom/keymaster, audio, camera)
+			 * allocates by those ids, so keep them; collisions are still caught by test_and_set_bit below.
+			 */
+			if ((id_bit < start_bit || id_bit > end_bit) &&
+			    !(heap->type == ION_HEAP_TYPE_DMA && id_bit < ION_NUM_MAX_HEAPS))
 				return -EINVAL;
 		} else {
 			id_bit = find_next_zero_bit(dev->heap_ids, end_bit + 1,
