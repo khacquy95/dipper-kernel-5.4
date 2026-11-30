@@ -477,7 +477,8 @@ static void msm_restart_prepare(const char *cmd)
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_HARD_RESET);
 
 	/* AKEDORE Neo test: failure reboots land in recovery instead of looping (or in fastboot for "bootloader,*-failed") */
-	if (panic_to_recovery && cmd != NULL && (strstr(cmd, "failed") || strstr(cmd, "fatal")))
+	/* "fail" also catches init reasons like "netd1shot-fail" (12-01: that loop never reached recovery) */
+	if (panic_to_recovery && cmd != NULL && (strstr(cmd, "fail") || strstr(cmd, "fatal")))
 		cmd = "recovery";
 
 	if (cmd != NULL) {
