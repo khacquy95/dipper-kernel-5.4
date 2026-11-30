@@ -128,10 +128,27 @@ static struct kobj_type reset_ktype = {
 	.sysfs_ops	= &reset_sysfs_ops,
 };
 
+/*
+ * AKEDORE Neo test builds: a kernel panic reboots into recovery (OrangeFox), so the console-ramoops of the crashed boot can be read
+ * over adb at once instead of looping on the POCO logo. androidboot/cmdline: msm_poweroff.panic_to_recovery=0 turns it off.
+ */
+static bool panic_to_recovery = true;
+module_param(panic_to_recovery, bool, 0644);
+
 static int panic_prep_restart(struct notifier_block *this,
 			      unsigned long event, void *ptr)
 {
 	in_panic = 1;
+	if (panic_to_recovery) {
+		u8 reason = PON_RESTART_REASON_RECOVERY;
+
+		if (restart_reason)
+			__raw_writel(0x77665502, restart_reason);
+		if (nvmem_cell)
+			nvmem_cell_write(nvmem_cell, &reason, sizeof(reason));
+		else
+			qpnp_pon_set_restart_reason(PON_RESTART_REASON_RECOVERY);
+	}
 	return NOTIFY_DONE;
 }
 
