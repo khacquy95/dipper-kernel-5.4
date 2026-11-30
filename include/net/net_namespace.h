@@ -71,6 +71,8 @@ struct net {
 	spinlock_t		nsid_lock;
 	atomic_t		fnhe_genid;
 
+	atomic64_t		net_cookie; /* written once (AKEDORE Neo: upstream v5.7 netns cookie) */
+
 	struct list_head	list;		/* list of network namespaces */
 	struct list_head	exit_list;	/* To linked to call pernet exit
 						 * methods on dead net (
@@ -362,6 +364,8 @@ int peernet2id_alloc(struct net *net, struct net *peer, gfp_t gfp);
 int peernet2id(struct net *net, struct net *peer);
 bool peernet_has_id(struct net *net, struct net *peer);
 struct net *get_net_ns_by_id(struct net *net, int id);
+
+u64 net_gen_cookie(struct net *net);
 
 struct pernet_operations {
 	struct list_head list;
