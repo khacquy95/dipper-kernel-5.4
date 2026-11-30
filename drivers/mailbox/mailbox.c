@@ -367,7 +367,11 @@ struct mbox_chan *mbox_request_channel(struct mbox_client *cl, int index)
 	if (ret) {
 		dev_dbg(dev, "%s: can't parse \"mboxes\" property\n", __func__);
 		mutex_unlock(&con_mutex);
-		return ERR_PTR(ret);
+		/* AKEDORE Neo: the CAF callers here (msm_qmp, smp2p, qcom_smd) fall back to their legacy irq-reg-base /
+		 * "qcom,ipc" doorbell only on -ENODEV; linux-stable 5.4.29x started returning the parse error (-ENOENT),
+		 * which failed the AOP QMP probe and deferred every PIL (modem, adsp, slpi, cdsp) forever.
+		 */
+		return ERR_PTR(ret == -ENOENT ? -ENODEV : ret);
 	}
 
 	chan = ERR_PTR(-EPROBE_DEFER);
