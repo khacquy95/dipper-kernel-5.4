@@ -19,16 +19,19 @@
 		"MADINPUT", "MCLK",
 		"hifi amp", "LINEOUT1",
 		"hifi amp", "LINEOUT2",
-		"AMIC2", "MIC BIAS2",
-		"MIC BIAS2", "Headset Mic",
-		"AMIC3", "MIC BIAS3",
-		"MIC BIAS3", "ANCRight Headset Mic",
-		"AMIC1", "MIC BIAS1",
-		"MIC BIAS1", "ANCLeft Headset Mic",
-		"AMIC4", "MIC BIAS3",
-		"MIC BIAS3", "ANCRight Headset Mic",
-		"AMIC5", "MIC BIAS4",
-		"MIC BIAS4", "Analog Mic5";
+		/* AKEDORE Neo: 5.4 wcd934x MIC BIAS widgets are SUPPLY (4.19: MICBIAS), so a mic widget takes its bias as a
+		 * source (Sony 5.4 style); the 4.19 "MIC BIASx" <- mic routes failed snd_soc_register_card with -EINVAL.
+		 * Same mic -> AMIC / bias mapping as 4.19.
+		 */
+		"AMIC2", "Headset Mic",
+		"Headset Mic", "MIC BIAS2",
+		"AMIC3", "ANCRight Headset Mic",
+		"ANCRight Headset Mic", "MIC BIAS3",
+		"AMIC1", "ANCLeft Headset Mic",
+		"ANCLeft Headset Mic", "MIC BIAS1",
+		"AMIC4", "ANCRight Headset Mic",
+		"AMIC5", "Analog Mic5",
+		"Analog Mic5", "MIC BIAS4";
 
 	qcom,msm-mbhc-hphl-swh = <1>;
 	qcom,msm-mbhc-gnd-swh = <1>;
