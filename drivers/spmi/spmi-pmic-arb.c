@@ -815,6 +815,39 @@ static void qpnpint_irq_domain_map(struct spmi_pmic_arb *pmic_arb,
 			    handler, NULL, NULL);
 }
 
+/*
+ * UMRSRN: genirq starts every new mapping disabled and "masked", but the PMIC
+ * keeps whatever enable the previous OS left (OFox leaves wled_ovp_irq on).
+ * Until the driver requests it, each event takes the disabled path of
+ * handle_edge_irq(): mask_irq() is skipped because the irq already looks
+ * masked, only the ack runs and re-arms the latch. WLED init raising OVP
+ * again and again livelocked CPU0 that way right after the WLED probe: the
+ * POCO-logo hang of the first boot after recovery. Make the hardware match
+ * the descriptor when the irq is mapped; activate() repeats it at request.
+ */
+static void qpnpint_irq_quench(struct spmi_pmic_arb *pmic_arb,
+			       irq_hw_number_t hwirq)
+{
+	u16 apid = hwirq_to_apid(hwirq);
+	u16 addr = hwirq_to_per(hwirq) << 8;
+	u8 sid = hwirq_to_sid(hwirq);
+	u8 mask = BIT(hwirq_to_irq(hwirq));
+	u8 en = 0;
+
+	if (pmic_arb->apid_data[apid].irq_ee != pmic_arb->ee)
+		return;
+	if (pmic_arb_read_cmd(pmic_arb->spmic, SPMI_CMD_EXT_READL, sid,
+			      addr + QPNPINT_REG_EN_SET, &en, 1) || !(en & mask))
+		return;
+	dev_info(&pmic_arb->spmic->dev, "stale irq sid=%u per=0x%02x irq=%lu left enabled, disabling\n",
+		 sid, addr >> 8, hwirq_to_irq(hwirq));
+	pmic_arb_write_cmd(pmic_arb->spmic, SPMI_CMD_EXT_WRITEL, sid,
+			   addr + QPNPINT_REG_EN_CLR, &mask, 1);
+	pmic_arb_write_cmd(pmic_arb->spmic, SPMI_CMD_EXT_WRITEL, sid,
+			   addr + QPNPINT_REG_LATCHED_CLR, &mask, 1);
+	writel_relaxed(mask, pmic_arb->ver_ops->irq_clear(pmic_arb, apid));
+}
+
 static int qpnpint_irq_domain_alloc(struct irq_domain *domain,
 				    unsigned int virq, unsigned int nr_irqs,
 				    void *data)
@@ -829,9 +862,11 @@ static int qpnpint_irq_domain_alloc(struct irq_domain *domain,
 	if (ret)
 		return ret;
 
-	for (i = 0; i < nr_irqs; i++)
+	for (i = 0; i < nr_irqs; i++) {
 		qpnpint_irq_domain_map(pmic_arb, domain, virq + i, hwirq + i,
 				       type);
+		qpnpint_irq_quench(pmic_arb, hwirq + i);
+	}
 
 	return 0;
 }
