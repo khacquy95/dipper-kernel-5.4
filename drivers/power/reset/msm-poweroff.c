@@ -58,7 +58,7 @@ static struct nvmem_cell *nvmem_cell;
  * There is no API from TZ to re-enable the registers.
  * So the SDI cannot be re-enabled when it already by-passed.
  */
-static int download_mode = 1;
+static int download_mode = 0;	/* UMRSRN: as 4.19 - with 1, SDI stays on and a watchdog bite ends in ramdump mode (phone looks stuck at the logo) */
 static struct kobject dload_kobj;
 
 static int in_panic;
