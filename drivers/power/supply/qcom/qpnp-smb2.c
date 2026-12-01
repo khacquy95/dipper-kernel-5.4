@@ -1213,6 +1213,41 @@ static const struct power_supply_desc batt_psy_desc = {
 	.property_is_writeable = smb2_batt_prop_is_writeable,
 };
 
+/*
+ * UMRSRN: 4.19's battery psy had charging_enabled (chg_disable_votable, USER_VOTER). 5.4 QGKI
+ * dropped the vendor psy props, and LineageOS' health HAL (charging control) spins every 10 ms
+ * until one of its nodes exists: ~3% CPU + 100 wakeups/s forever. Same node, as a device attr.
+ */
+static ssize_t charging_enabled_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	struct smb_charger *chg = power_supply_get_drvdata(to_power_supply(dev));
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n",
+			 !get_effective_result(chg->chg_disable_votable));
+}
+
+static ssize_t charging_enabled_store(struct device *dev,
+				      struct device_attribute *attr,
+				      const char *buf, size_t count)
+{
+	struct smb_charger *chg = power_supply_get_drvdata(to_power_supply(dev));
+	bool enable;
+	int rc = kstrtobool(buf, &enable);
+
+	if (rc)
+		return rc;
+	vote(chg->chg_disable_votable, USER_VOTER, !enable, 0);
+	return count;
+}
+static DEVICE_ATTR_RW(charging_enabled);
+
+static struct attribute *smb2_batt_attrs[] = {
+	&dev_attr_charging_enabled.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(smb2_batt);
+
 static int smb2_init_batt_psy(struct smb2 *chip)
 {
 	struct power_supply_config batt_cfg = {};
@@ -1221,6 +1256,7 @@ static int smb2_init_batt_psy(struct smb2 *chip)
 
 	batt_cfg.drv_data = chg;
 	batt_cfg.of_node = chg->dev->of_node;
+	batt_cfg.attr_grp = smb2_batt_groups;
 	chg->batt_psy = power_supply_register(chg->dev,
 						   &batt_psy_desc,
 						   &batt_cfg);
