@@ -1162,6 +1162,14 @@ static void cooling_device_stats_setup(struct thermal_cooling_device *cdev)
 
 	states++; /* Total number of states is highest state + 1 */
 
+	/*
+	 * trans_table is states^2: a 4096-level backlight cooling device
+	 * would need a 64MB kmalloc (order-15 WARN at boot, and an int
+	 * overflow for larger counts). Skip stats for such devices.
+	 */
+	if (states > 256)
+		goto out;
+
 	var = sizeof(*stats);
 	var += sizeof(*stats->time_in_state) * states;
 	var += sizeof(*stats->trans_table) * states * states;
