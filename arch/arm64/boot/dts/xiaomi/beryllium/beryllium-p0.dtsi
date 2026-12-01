@@ -113,9 +113,6 @@
 
 &pmi8998_wled {
 	status = "okay";
-	/* UMRSRN TEST27: no OVP/SC IRQs - does the first boot after OFox still hang right after the WLED probe? */
-	/delete-property/ interrupts;
-	/delete-property/ interrupt-names;
 	linux,name = "wled";
 	qcom,fs-current-limit = <20000>;
 	qcom,string-cfg = <3>;
