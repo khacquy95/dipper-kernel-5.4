@@ -4261,7 +4261,7 @@ static int _sde_perf_parse_dt_cfg(struct device_node *np,
 	cfg->perf.cpu_irq_latency =
 			prop_exists[PERF_CPU_IRQ_LATENCY] ?
 			PROP_VALUE_ACCESS(prop_value, PERF_CPU_IRQ_LATENCY, 0) :
-			PM_QOS_DEFAULT_VALUE;
+			PM_QOS_RESUME_LATENCY_NO_CONSTRAINT;
 
 	return 0;
 }
