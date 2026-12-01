@@ -173,7 +173,7 @@ EXPORT_SYMBOL_GPL(thermal_zone_set_trips);
 void thermal_cdev_update(struct thermal_cooling_device *cdev)
 {
 	struct thermal_instance *instance;
-	unsigned long target = 0;
+	unsigned long target = 0, min_target = ULONG_MAX;
 
 	mutex_lock(&cdev->lock);
 	/* cooling device is updated*/
@@ -198,12 +198,24 @@ void thermal_cdev_update(struct thermal_cooling_device *cdev)
 #endif
 		if (instance->target == THERMAL_NO_TARGET)
 			continue;
+		/*
+		 * low_limits_floor zones ask for a floor (cold mitigation), not a
+		 * cap; the QTI userspace vote instance has no tz.
+		 */
+		if (instance->tz && instance->tz->governor &&
+		    instance->tz->governor->min_state_throttle) {
+			if (instance->target < min_target)
+				min_target = instance->target;
+			continue;
+		}
 		if (instance->target > target)
 			target = instance->target;
 	}
 
 	if (!cdev->ops->set_cur_state(cdev, target))
 		thermal_cooling_device_stats_update(cdev, target);
+	if (cdev->ops->set_min_state)
+		cdev->ops->set_min_state(cdev, min_target);
 
 	cdev->updated = true;
 	mutex_unlock(&cdev->lock);

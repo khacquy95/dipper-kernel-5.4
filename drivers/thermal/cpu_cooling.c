@@ -89,6 +89,8 @@ struct cpufreq_cooling_device {
 	struct list_head node;
 	struct time_in_idle *idle_time;
 	struct freq_qos_request qos_req;
+	struct freq_qos_request qos_req_min;	/* cold-mitigation floor */
+	unsigned long floor_state;		/* ULONG_MAX = no floor */
 };
 
 static DEFINE_IDA(cpufreq_ida);
@@ -339,6 +341,35 @@ static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 }
 
 /**
+ * cpufreq_set_min_state - floor callback for the low_limits_floor governor.
+ * @cdev: thermal cooling device pointer.
+ * @state: keep the policy minimum at this state's frequency; ULONG_MAX
+ *	   releases the floor.
+ *
+ * Return: 0 on success, an error code otherwise.
+ */
+static int cpufreq_set_min_state(struct thermal_cooling_device *cdev,
+				 unsigned long state)
+{
+	struct cpufreq_cooling_device *cpufreq_cdev = cdev->devdata;
+	s32 floor = FREQ_QOS_MIN_DEFAULT_VALUE;
+	int ret;
+
+	if (state != ULONG_MAX && state > cpufreq_cdev->max_level)
+		state = cpufreq_cdev->max_level;
+	if (cpufreq_cdev->floor_state == state)
+		return 0;
+	if (state != ULONG_MAX)
+		floor = cpufreq_cdev->freq_table[state].frequency;
+
+	ret = freq_qos_update_request(&cpufreq_cdev->qos_req_min, floor);
+	if (ret < 0)
+		return ret;
+	cpufreq_cdev->floor_state = state;
+	return 0;
+}
+
+/**
  * cpufreq_get_requested_power() - get the current power
  * @cdev:	&thermal_cooling_device pointer
  * @tz:		a valid thermal zone device pointer
@@ -488,12 +519,14 @@ static struct thermal_cooling_device_ops cpufreq_cooling_ops = {
 	.get_max_state = cpufreq_get_max_state,
 	.get_cur_state = cpufreq_get_cur_state,
 	.set_cur_state = cpufreq_set_cur_state,
+	.set_min_state = cpufreq_set_min_state,
 };
 
 static struct thermal_cooling_device_ops cpufreq_power_cooling_ops = {
 	.get_max_state		= cpufreq_get_max_state,
 	.get_cur_state		= cpufreq_get_cur_state,
 	.set_cur_state		= cpufreq_set_cur_state,
+	.set_min_state		= cpufreq_set_min_state,
 	.get_requested_power	= cpufreq_get_requested_power,
 	.state2power		= cpufreq_state2power,
 	.power2state		= cpufreq_power2state,
@@ -628,6 +661,17 @@ __cpufreq_cooling_register(struct device_node *np,
 		goto remove_ida;
 	}
 
+	cpufreq_cdev->floor_state = ULONG_MAX;
+	ret = freq_qos_add_request(&policy->constraints,
+				   &cpufreq_cdev->qos_req_min, FREQ_QOS_MIN,
+				   FREQ_QOS_MIN_DEFAULT_VALUE);
+	if (ret < 0) {
+		pr_err("%s: Failed to add freq floor (%d)\n", __func__, ret);
+		freq_qos_remove_request(&cpufreq_cdev->qos_req);
+		cdev = ERR_PTR(ret);
+		goto remove_ida;
+	}
+
 	cdev = thermal_of_cooling_device_register(np, dev_name, cpufreq_cdev,
 						  cooling_ops);
 	if (IS_ERR(cdev))
@@ -640,6 +684,7 @@ __cpufreq_cooling_register(struct device_node *np,
 	return cdev;
 
 remove_qos_req:
+	freq_qos_remove_request(&cpufreq_cdev->qos_req_min);
 	freq_qos_remove_request(&cpufreq_cdev->qos_req);
 remove_ida:
 	ida_simple_remove(&cpufreq_ida, cpufreq_cdev->id);
@@ -739,6 +784,7 @@ void cpufreq_cooling_unregister(struct thermal_cooling_device *cdev)
 	mutex_unlock(&cooling_list_lock);
 
 	thermal_cooling_device_unregister(cdev);
+	freq_qos_remove_request(&cpufreq_cdev->qos_req_min);
 	freq_qos_remove_request(&cpufreq_cdev->qos_req);
 	ida_simple_remove(&cpufreq_ida, cpufreq_cdev->id);
 	kfree(cpufreq_cdev->idle_time);

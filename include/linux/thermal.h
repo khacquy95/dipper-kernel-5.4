@@ -129,6 +129,8 @@ struct thermal_cooling_device_ops {
 			   struct thermal_zone_device *, unsigned long, u32 *);
 	int (*power2state)(struct thermal_cooling_device *,
 			   struct thermal_zone_device *, u32, unsigned long *);
+	/* floor (minimum performance) state, for low_limits_floor; ULONG_MAX = none */
+	int (*set_min_state)(struct thermal_cooling_device *, unsigned long);
 };
 
 struct thermal_cooling_device {
@@ -242,6 +244,8 @@ struct thermal_governor {
 	int (*bind_to_tz)(struct thermal_zone_device *tz);
 	void (*unbind_from_tz)(struct thermal_zone_device *tz);
 	int (*throttle)(struct thermal_zone_device *tz, int trip);
+	/* instance targets are floors (set_min_state), not caps */
+	bool min_state_throttle;
 	struct list_head	governor_list;
 };
 
