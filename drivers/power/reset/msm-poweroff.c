@@ -13,7 +13,6 @@
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/reboot.h>
-#include <linux/workqueue.h>
 #include <linux/pm.h>
 #include <linux/delay.h>
 #include <linux/input/qpnp-power-on.h>
@@ -135,33 +134,6 @@ static struct kobj_type reset_ktype = {
  */
 static bool panic_to_recovery = true;
 module_param(panic_to_recovery, bool, 0644);
-
-/* AKEDORE Neo test: boot watchdog. The test ROM writes 0 here on sys.boot_completed=1; otherwise -> recovery */
-static int boot_wd_secs = 600;
-static void boot_wd_fn(struct work_struct *work)
-{
-	pr_emerg("AKEDORE boot watchdog: boot not completed after %d s, rebooting to recovery\n", boot_wd_secs);
-	kernel_restart("recovery");
-}
-static DECLARE_DELAYED_WORK(boot_wd_work, boot_wd_fn);
-static int boot_wd_set(const char *val, const struct kernel_param *kp)
-{
-	int ret = param_set_int(val, kp);
-
-	if (!ret && boot_wd_secs <= 0)
-		cancel_delayed_work(&boot_wd_work);
-	return ret;
-}
-static const struct kernel_param_ops boot_wd_ops = { .set = boot_wd_set, .get = param_get_int };
-module_param_cb(boot_wd_secs, &boot_wd_ops, &boot_wd_secs, 0644);
-
-static int __init boot_wd_start(void)
-{
-	if (boot_wd_secs > 0)
-		schedule_delayed_work(&boot_wd_work, boot_wd_secs * HZ);
-	return 0;
-}
-late_initcall(boot_wd_start);
 
 static int panic_prep_restart(struct notifier_block *this,
 			      unsigned long event, void *ptr)
@@ -475,10 +447,6 @@ static void msm_restart_prepare(const char *cmd)
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_WARM_RESET);
 	else
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_HARD_RESET);
-
-	/* AKEDORE Neo test: failure reboots land in recovery instead of looping (or in fastboot for "bootloader,*-failed") */
-	if (panic_to_recovery && cmd != NULL && (strstr(cmd, "failed") || strstr(cmd, "fatal")))
-		cmd = "recovery";
 
 	if (cmd != NULL) {
 		if (!strncmp(cmd, "bootloader", 10)) {
