@@ -187,6 +187,18 @@ static int msm_get_function_groups(struct pinctrl_dev *pctldev,
 	return 0;
 }
 
+/*
+ * TrustZone-owned pins (gpio-reserved-ranges) must never be touched: any
+ * access to their TLMM registers raises an asynchronous SError (panic),
+ * e.g. from the pinconf-groups debugfs dump. chip.ngpio is 0 until the
+ * gpiochip is registered, so early pinctrl hogs are unaffected.
+ */
+static bool msm_group_is_reserved(struct msm_pinctrl *pctrl, unsigned int group)
+{
+	return group < pctrl->chip.ngpio &&
+	       !gpiochip_line_is_valid(&pctrl->chip, group);
+}
+
 static int msm_pinmux_set_mux(struct pinctrl_dev *pctldev,
 			      unsigned function,
 			      unsigned group)
@@ -198,6 +210,8 @@ static int msm_pinmux_set_mux(struct pinctrl_dev *pctldev,
 	int i;
 
 	g = &pctrl->soc->groups[group];
+	if (msm_group_is_reserved(pctrl, group))
+		return -EINVAL;
 	mask = GENMASK(g->mux_bit + order_base_2(g->nfuncs) - 1, g->mux_bit);
 
 	for (i = 0; i < g->nfuncs; i++) {
@@ -304,6 +318,8 @@ static int msm_config_group_get(struct pinctrl_dev *pctldev,
 	u32 val;
 
 	g = &pctrl->soc->groups[group];
+	if (msm_group_is_reserved(pctrl, group))
+		return -EINVAL;
 
 	ret = msm_config_reg(pctrl, g, param, &mask, &bit);
 	if (ret < 0)
@@ -383,6 +399,8 @@ static int msm_config_group_set(struct pinctrl_dev *pctldev,
 	int i;
 
 	g = &pctrl->soc->groups[group];
+	if (msm_group_is_reserved(pctrl, group))
+		return -EINVAL;
 
 	for (i = 0; i < num_configs; i++) {
 		param = pinconf_to_config_param(configs[i]);
