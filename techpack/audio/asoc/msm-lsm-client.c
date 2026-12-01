@@ -1917,6 +1917,17 @@ struct lsm_params_info_v2_32 {
 	u32 model_id;
 };
 
+/* UMRSRN: the sdm845 sound-trigger HAL (4.19 UAPI) sends lsm_params_info_v2 without model_id (24 bytes) */
+struct lsm_params_info_v2_32_nomodel {
+	u32 module_id;
+	u32 param_id;
+	u32 param_size;
+	compat_uptr_t param_data;
+	uint32_t param_type;
+	u16 instance_id;
+	u16 stage_idx;
+};
+
 struct lsm_params_get_info_32 {
 	u32 module_id;
 	u16 instance_id;
@@ -2225,6 +2236,8 @@ static int msm_lsm_ioctl_compat(struct snd_pcm_substream *substream,
 		size_t expected_size = 0, count;
 		struct lsm_params_info_32 *p_info_32 = NULL;
 		struct lsm_params_info_v2_32 *p_info_v2_32 = NULL;
+		struct lsm_params_info_v2_32_nomodel *p_info_v2_32_nm = NULL;
+		bool v2_nomodel;
 		struct lsm_params_info_v2 p_info;
 
 		if (!prtd->lsm_client->use_topology) {
@@ -2262,7 +2275,10 @@ static int msm_lsm_ioctl_compat(struct snd_pcm_substream *substream,
 					p_data.num_params * sizeof(struct lsm_params_info_32) :
 					p_data.num_params * sizeof(struct lsm_params_info_v2_32);
 
-		if (p_data.data_size != expected_size) {
+		v2_nomodel = cmd != SNDRV_LSM_SET_MODULE_PARAMS_32 &&
+			p_data.data_size == p_data.num_params *
+				sizeof(struct lsm_params_info_v2_32_nomodel);
+		if (p_data.data_size != expected_size && !v2_nomodel) {
 			dev_err(rtd->dev,
 				"%s: %s: Invalid size %d, expected_size %d\n",
 				__func__, "SET_MODULE_PARAMS(_V2)_32",
@@ -2289,6 +2305,8 @@ static int msm_lsm_ioctl_compat(struct snd_pcm_substream *substream,
 
 		if (cmd == SNDRV_LSM_SET_MODULE_PARAMS_32)
 			p_info_32 = (struct lsm_params_info_32 *) params32;
+		else if (v2_nomodel)
+			p_info_v2_32_nm = (struct lsm_params_info_v2_32_nomodel *) params32;
 		else
 			p_info_v2_32 = (struct lsm_params_info_v2_32 *) params32;
 
@@ -2305,6 +2323,16 @@ static int msm_lsm_ioctl_compat(struct snd_pcm_substream *substream,
 				p_info.model_id = 0;
 
 				p_info_32++;
+			} else if (v2_nomodel) {
+				p_info.module_id = p_info_v2_32_nm->module_id;
+				p_info.param_id = p_info_v2_32_nm->param_id;
+				p_info.param_size = p_info_v2_32_nm->param_size;
+				p_info.param_data = compat_ptr(p_info_v2_32_nm->param_data);
+				p_info.param_type = p_info_v2_32_nm->param_type;
+				p_info.instance_id = p_info_v2_32_nm->instance_id;
+				p_info.stage_idx = p_info_v2_32_nm->stage_idx;
+				p_info.model_id = 0;
+				p_info_v2_32_nm++;
 			} else {
 				p_info.module_id = p_info_v2_32->module_id;
 				p_info.param_id = p_info_v2_32->param_id;
