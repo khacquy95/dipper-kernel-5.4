@@ -2384,6 +2384,10 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 			continue;
 		if (++pos <= ctx->pos)
 			continue;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			continue;
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 		p = genradix_ptr_alloc(&fa, nr_files++, GFP_KERNEL);
 		if (!p) {
@@ -2399,10 +2403,6 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 	}
 	up_read(&mm->mmap_sem);
 	mmput(mm);
-#ifdef CONFIG_KSU_SUSFS_SUS_MAP
-		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
-			continue;
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 	for (i = 0; i < nr_files; i++) {
 		char buf[4 * sizeof(long) + 2];	/* max: %lx-%lx\0 */

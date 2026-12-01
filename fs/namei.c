@@ -3108,7 +3108,7 @@ static inline int may_create(struct inode *dir, struct dentry *child)
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	if (child->d_inode &&
 		unlikely(test_bit(AS_FLAGS_SUS_PATH, &child->d_inode->i_mapping->flags) && likely(susfs_is_current_proc_umounted()))) {
-		error = inode_permission2(mnt, dir, MAY_WRITE | MAY_EXEC);
+		error = inode_permission(dir, MAY_WRITE | MAY_EXEC);
 		if (error) {
 			return error;
 		}
@@ -3360,7 +3360,7 @@ static int may_o_create(const struct path *dir, struct dentry *dentry, umode_t m
 
 	if (dentry->d_inode &&
 		unlikely(test_bit(AS_FLAGS_SUS_PATH, &dentry->d_inode->i_mapping->flags) && likely(susfs_is_current_proc_umounted()))) {
-		error = inode_permission2(dir->mnt, dir->dentry->d_inode, MAY_WRITE | MAY_EXEC);
+		error = inode_permission(dir->dentry->d_inode, MAY_WRITE | MAY_EXEC);
 		if (error) {
 			return error;
 		}
