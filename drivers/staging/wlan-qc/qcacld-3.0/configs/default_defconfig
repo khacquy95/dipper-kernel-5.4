@@ -829,9 +829,11 @@ CONFIG_ATH_PCIE_ACCESS_DEBUG := n
 ifeq ($(CONFIG_IPA), y)
 CONFIG_IPA_OFFLOAD := y
 endif
-ifeq ($(CONFIG_IPA3), y)
-CONFIG_IPA_OFFLOAD := y
-endif
+# UMRSRN: no WLAN IPA offload on beryllium 5.4: the IPA uC is never loaded here ("ipa3_uc_state_check: uC is not
+# loaded") and wlan_ipa_wdi_init at WLAN FW ready then resets the phone (bootloop, no oops). Software datapath.
+#ifeq ($(CONFIG_IPA3), y)
+#CONFIG_IPA_OFFLOAD := y
+#endif
 
 #Flag to enable SMMU S1 support
 ifeq ($(CONFIG_ARCH_SDM845), y)
