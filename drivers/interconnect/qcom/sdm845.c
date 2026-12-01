@@ -2623,7 +2623,13 @@ static int __init qnoc_driver_init(void)
 {
 	return platform_driver_register(&qnoc_driver);
 }
-core_initcall(qnoc_driver_init);
+/*
+ * UMRSRN: not core_initcall: every provider needs its BCM voters, which only exist once rpmh-rsc (arch_initcall)
+ * has populated its children. At core_initcall all providers deferred, and before late_initcall nothing is
+ * retried, so every of_devlink consumer of the interconnects (apps SMMU, camera CPAS, ...) also waited for
+ * late_initcall -> camera drivers probed out of order (no CPAS/IOMMU at their initcall) and no camera at all.
+ */
+arch_initcall_sync(qnoc_driver_init);
 
 MODULE_AUTHOR("David Dai <daidavid1@codeaurora.org>");
 MODULE_AUTHOR("Pavel Dubrova <pashadubrova@gmail.com>");
