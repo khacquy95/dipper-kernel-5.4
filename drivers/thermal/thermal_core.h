@@ -151,4 +151,17 @@ static inline void thermal_debug_exit(void)
 { }
 #endif
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+struct thermal_message {
+	bool message_ok;
+	const char *batt_array_size;
+	const char *batt_level_screen_on;
+	const char *batt_level_screen_off;
+};
+
+extern struct thermal_message *tm;
+int of_parse_thermal_message(void);
+void free_thermal_message(void);
+#endif
+
 #endif /* __THERMAL_CORE_H__ */

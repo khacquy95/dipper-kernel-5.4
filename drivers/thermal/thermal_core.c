@@ -30,6 +30,10 @@
 #include "thermal_core.h"
 #include "thermal_hwmon.h"
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845) && defined(CONFIG_INPUT_XIAOMI_DRM_NOTIFIER)
+#include <drm/drm_notifier.h>
+#endif
+
 MODULE_AUTHOR("Zhang Rui");
 MODULE_DESCRIPTION("Generic thermal management sysfs support");
 MODULE_LICENSE("GPL v2");
@@ -1771,6 +1775,216 @@ static struct notifier_block thermal_pm_nb = {
 	.notifier_call = thermal_pm_notify,
 };
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+/*
+ * Xiaomi /sys/class/thermal/thermal_message, ported from the beryllium 4.19
+ * kernel. The vendor thermal-engine picks its profile from sconfig
+ * (thermal-engine-sdm845-map.conf: 10 = nolimits) but re-reads it only on an
+ * inotify modify event, which nothing sends on non-MIUI ROMs; without the node
+ * it stays on profile 0 (big cores capped from 35 C xo_therm, GPU 414 MHz).
+ */
+static struct device thermal_message_dev;
+static atomic_t switch_mode = ATOMIC_INIT(10);
+static atomic_t temp_state = ATOMIC_INIT(0);
+static char boost_buf[128];
+
+static ssize_t batt_message_show(struct device *dev,
+				 struct device_attribute *attr, char *buf)
+{
+	if (!tm || !tm->message_ok)
+		return -EINVAL;
+
+	return scnprintf(buf, PAGE_SIZE,
+			 "array_size %s\nscreen_on %s\nscreen_off %s\n",
+			 tm->batt_array_size, tm->batt_level_screen_on,
+			 tm->batt_level_screen_off);
+}
+static DEVICE_ATTR_RO(batt_message);
+
+static ssize_t sconfig_show(struct device *dev,
+			    struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", atomic_read(&switch_mode));
+}
+
+static ssize_t sconfig_store(struct device *dev, struct device_attribute *attr,
+			     const char *buf, size_t len)
+{
+	int ret, val;
+
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	atomic_set(&switch_mode, val);
+	return len;
+}
+static DEVICE_ATTR(sconfig, 0664, sconfig_show, sconfig_store);
+
+/* announce sconfig every 30 s so the profile applies after boot and after a
+ * thermal-engine restart; thermal-engine ignores an unchanged value */
+static void sconfig_notify_fn(struct work_struct *work);
+static DECLARE_DEFERRABLE_WORK(sconfig_notify_work, sconfig_notify_fn);
+
+static void sconfig_notify_fn(struct work_struct *work)
+{
+	sysfs_notify(&thermal_message_dev.kobj, NULL, "sconfig");
+	schedule_delayed_work(&sconfig_notify_work, 30 * HZ);
+}
+
+/* 4.19 passed the user buffer as a format string here; plain copy instead */
+static ssize_t boost_show(struct device *dev,
+			  struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%s", boost_buf);
+}
+
+static ssize_t boost_store(struct device *dev, struct device_attribute *attr,
+			   const char *buf, size_t len)
+{
+	strscpy(boost_buf, buf, sizeof(boost_buf));
+	return len;
+}
+static DEVICE_ATTR(boost, 0644, boost_show, boost_store);
+
+static ssize_t temp_state_show(struct device *dev,
+			       struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", atomic_read(&temp_state));
+}
+
+static ssize_t temp_state_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t len)
+{
+	int ret, val;
+
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	atomic_set(&temp_state, val);
+	return len;
+}
+static DEVICE_ATTR(temp_state, 0664, temp_state_show, temp_state_store);
+
+/* board (skin) temperature in mC: quiet thermistor, else xo_therm */
+static ssize_t board_sensor_temp_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	static const char * const zones[] = { "quiet_therm", "xo_therm" };
+	struct thermal_zone_device *tz;
+	int i, temp;
+
+	for (i = 0; i < ARRAY_SIZE(zones); i++) {
+		tz = thermal_zone_get_zone_by_name(zones[i]);
+		if (!IS_ERR(tz) && !thermal_zone_get_temp(tz, &temp) &&
+		    temp > -40000)
+			return scnprintf(buf, PAGE_SIZE, "%d\n", temp);
+	}
+	return -ENODATA;
+}
+static DEVICE_ATTR_RO(board_sensor_temp);
+
+#ifdef CONFIG_INPUT_XIAOMI_DRM_NOTIFIER
+static int thermal_screen_state = 1; /* 1: on, 0: off */
+
+static ssize_t screen_state_show(struct device *dev,
+				 struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", thermal_screen_state);
+}
+static DEVICE_ATTR_RO(screen_state);
+
+static int thermal_screen_cb(struct notifier_block *nb, unsigned long val,
+			     void *data)
+{
+	struct drm_notify_data *evdata = data;
+	int blank;
+
+	if (val != DRM_EVENT_BLANK || !evdata || !evdata->data)
+		return NOTIFY_DONE;
+
+	blank = *(int *)evdata->data;
+	if (blank == DRM_BLANK_UNBLANK)
+		thermal_screen_state = 1;
+	else if (blank == DRM_BLANK_POWERDOWN || blank == DRM_BLANK_LP1)
+		thermal_screen_state = 0;
+	else
+		return NOTIFY_OK;
+
+	sysfs_notify(&thermal_message_dev.kobj, NULL, "screen_state");
+	return NOTIFY_OK;
+}
+
+static struct notifier_block thermal_screen_nb = {
+	.notifier_call = thermal_screen_cb,
+};
+#endif
+
+static const struct attribute *thermal_message_attrs[] = {
+	&dev_attr_batt_message.attr,
+	&dev_attr_sconfig.attr,
+	&dev_attr_boost.attr,
+	&dev_attr_temp_state.attr,
+	&dev_attr_board_sensor_temp.attr,
+#ifdef CONFIG_INPUT_XIAOMI_DRM_NOTIFIER
+	&dev_attr_screen_state.attr,
+#endif
+	NULL,
+};
+
+static bool thermal_message_registered;
+
+static void thermal_message_release(struct device *dev)
+{
+}
+
+static void __init thermal_message_init(void)
+{
+	if (of_parse_thermal_message())
+		pr_warn("Thermal: no thermal-message node\n");
+
+	thermal_message_dev.class = &thermal_class;
+	thermal_message_dev.release = thermal_message_release;
+	dev_set_name(&thermal_message_dev, "thermal_message");
+	if (device_register(&thermal_message_dev)) {
+		put_device(&thermal_message_dev);
+		pr_warn("Thermal: thermal_message register failed\n");
+		return;
+	}
+	thermal_message_registered = true;
+
+	if (sysfs_create_files(&thermal_message_dev.kobj,
+			       thermal_message_attrs))
+		pr_warn("Thermal: thermal_message nodes failed\n");
+	else
+		schedule_delayed_work(&sconfig_notify_work, 30 * HZ);
+
+#ifdef CONFIG_INPUT_XIAOMI_DRM_NOTIFIER
+	if (drm_register_client(&thermal_screen_nb) < 0)
+		pr_warn("Thermal: screen state notifier failed\n");
+#endif
+}
+
+static void thermal_message_exit(void)
+{
+	if (!thermal_message_registered)
+		return;
+#ifdef CONFIG_INPUT_XIAOMI_DRM_NOTIFIER
+	drm_unregister_client(&thermal_screen_nb);
+#endif
+	cancel_delayed_work_sync(&sconfig_notify_work);
+	sysfs_remove_files(&thermal_message_dev.kobj, thermal_message_attrs);
+	device_unregister(&thermal_message_dev);
+	free_thermal_message();
+	thermal_message_registered = false;
+}
+#else
+static inline void thermal_message_init(void) { }
+static inline void thermal_message_exit(void) { }
+#endif
+
 #ifdef CONFIG_QTI_THERMAL
 static int __init thermal_init(void)
 {
@@ -1802,6 +2016,7 @@ static int __init thermal_init(void)
 	if (result)
 		pr_warn("Thermal: Can not register suspend notifier, return %d\n",
 			result);
+	thermal_message_init();
 	thermal_debug_init();
 
 	return 0;
@@ -1823,6 +2038,7 @@ error:
 
 static void thermal_exit(void)
 {
+	thermal_message_exit();
 	unregister_pm_notifier(&thermal_pm_nb);
 	of_thermal_destroy_zones();
 	destroy_workqueue(thermal_passive_wq);
@@ -1877,6 +2093,7 @@ static int __init thermal_init(void)
 	if (result)
 		pr_warn("Thermal: Can not register suspend notifier, return %d\n",
 			result);
+	thermal_message_init();
 
 	return 0;
 

@@ -1956,3 +1956,53 @@ void of_thermal_destroy_zones(void)
 	}
 	of_node_put(np);
 }
+
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+/* Xiaomi thermal_message: battery charge-level tables for thermal-engine */
+struct thermal_message *tm;
+
+int __init of_parse_thermal_message(void)
+{
+	struct device_node *np;
+	int ret = 0;
+
+	np = of_find_node_by_name(NULL, "thermal-message");
+	if (!np) {
+		pr_err("unable to find thermal message\n");
+		return -EINVAL;
+	}
+
+	tm = kzalloc(sizeof(struct thermal_message), GFP_KERNEL);
+	if (!tm) {
+		of_node_put(np);
+		return -ENOMEM;
+	}
+
+	ret = of_property_read_string(np, "thermal,batt-array-size",
+				      &tm->batt_array_size);
+	if (ret && ret != -EINVAL)
+		tm->batt_array_size = NULL;
+
+	ret = of_property_read_string(np, "thermal,batt-level-screen-on",
+				      &tm->batt_level_screen_on);
+	if (ret && ret != -EINVAL)
+		tm->batt_level_screen_on = NULL;
+
+	ret = of_property_read_string(np, "thermal,batt-level-screen-off",
+				      &tm->batt_level_screen_off);
+	if (ret && ret != -EINVAL)
+		tm->batt_level_screen_off = NULL;
+
+	of_node_put(np);
+	if (!ret && tm->batt_level_screen_on && tm->batt_level_screen_off)
+		tm->message_ok = true;
+
+	return ret;
+}
+
+void free_thermal_message(void)
+{
+	kfree(tm);
+	tm = NULL;
+}
+#endif
