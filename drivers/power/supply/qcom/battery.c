@@ -50,6 +50,7 @@
 #define PD_VOTER			"PD_VOTER"
 
 struct pl_data {
+	bool			votes_synced;
 	struct device		*dev;
 	int			pl_mode;
 	int			pl_batfet_mode;
@@ -1978,12 +1979,19 @@ static void status_change_work(struct work_struct *work)
 			struct pl_data, status_change_work.work);
 
 	/*
-	 * re-run election for FCC/FV/ICL to ensure all
-	 * votes are reflected on hardware
+	 * re-run election for FCC/FV/ICL once to ensure all votes are
+	 * reflected on hardware (4.19 did it once, when main_psy appeared).
+	 * UMRSRN: doing it on every run loops forever: usb_icl_vote_callback
+	 * re-queues this work after PL_DELAY_MS whenever ICL > 1.4 A (INT_MAX
+	 * with no voter, i.e. unplugged), so a kworker woke every 3 s for good,
+	 * spammed "Couldn't set main current_max" and redid the AICL step.
 	 */
-	rerun_election(chip->usb_icl_votable);
-	rerun_election(chip->fcc_votable);
-	rerun_election(chip->fv_votable);
+	if (!chip->votes_synced) {
+		chip->votes_synced = true;
+		rerun_election(chip->usb_icl_votable);
+		rerun_election(chip->fcc_votable);
+		rerun_election(chip->fv_votable);
+	}
 
 	if (!is_batt_available(chip))
 		return;
