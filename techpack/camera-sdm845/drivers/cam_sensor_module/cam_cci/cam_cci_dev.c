@@ -359,7 +359,11 @@ static int cam_cci_platform_probe(struct platform_device *pdev)
 	strlcpy(cpas_parms.identifier, "cci", CAM_HW_IDENTIFIER_LENGTH);
 	rc = cam_cpas_register_client(&cpas_parms);
 	if (rc) {
-		CAM_ERR(CAM_CCI, "CPAS registration failed");
+		CAM_ERR(CAM_CCI, "CPAS registration failed rc=%d", rc);
+		/* UMRSRN: the subdev is already in the media graph: unregister before freeing it (5.4 CPAS can
+		 * defer -> freed entity left in mdev->entities -> list_add corruption panic at the next subdev) */
+		cam_unregister_subdev(&new_cci_dev->v4l2_dev_str);
+		g_cci_subdev = NULL;
 		goto cci_no_resource;
 	}
 	CAM_DBG(CAM_CCI, "CPAS registration successful handle=%d",
