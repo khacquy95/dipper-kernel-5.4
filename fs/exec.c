@@ -1746,7 +1746,7 @@ static int exec_binprm(struct linux_binprm *bprm)
 }
 
 #ifdef CONFIG_KSU_SUSFS
-extern bool ksu_su_compat_enabled;
+extern struct static_key_true ksu_su_compat_enabled;
 extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
@@ -1784,7 +1784,7 @@ static int __do_execve_file(int fd, struct filename *filename,
 	if (likely(susfs_is_current_proc_no_su()))
 		goto orig_flow;
 
-	if (likely(ksu_su_compat_enabled)) {
+	if (static_branch_likely(&ksu_su_compat_enabled)) {
 		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted))
 			ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 		else
