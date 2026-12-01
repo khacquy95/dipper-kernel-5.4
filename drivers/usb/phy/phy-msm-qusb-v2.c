@@ -573,6 +573,7 @@ static int qusb_phy_init(struct usb_phy *phy)
 	struct qusb_phy *qphy = container_of(phy, struct qusb_phy, phy);
 	int p_index;
 	u8 reg;
+	int lock_try;
 
 	dev_dbg(phy->dev, "%s\n", __func__);
 
@@ -659,11 +660,20 @@ static int qusb_phy_init(struct usb_phy *phy)
 	/* Ensure above write is completed before turning ON ref clk */
 	wmb();
 
-	/* Require to get phy pll lock successfully */
-	usleep_range(150, 160);
-
-	reg = readb_relaxed(qphy->base + qphy->phy_reg[PLL_COMMON_STATUS_ONE]);
-	dev_dbg(phy->dev, "QUSB2PHY_PLL_COMMON_STATUS_ONE:%x\n", reg);
+	/*
+	 * Require to get phy pll lock successfully. On the first power-up
+	 * after boot it is not ready after 150 us yet (status 0x40), which
+	 * fired a false WARN on every boot; poll up to ~1.6 ms first.
+	 */
+	for (lock_try = 0; lock_try < 10; lock_try++) {
+		usleep_range(150, 160);
+		reg = readb_relaxed(qphy->base +
+				qphy->phy_reg[PLL_COMMON_STATUS_ONE]);
+		if (reg & CORE_READY_STATUS)
+			break;
+	}
+	dev_dbg(phy->dev, "QUSB2PHY_PLL_COMMON_STATUS_ONE:%x after %d tries\n",
+		reg, lock_try + 1);
 	if (!(reg & CORE_READY_STATUS)) {
 		dev_err(phy->dev, "QUSB PHY PLL LOCK fails:%x\n", reg);
 		WARN_ON(1);
