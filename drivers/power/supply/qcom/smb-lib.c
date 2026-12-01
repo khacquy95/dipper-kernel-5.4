@@ -744,6 +744,8 @@ static void smblib_rerun_apsd(struct smb_charger *chg)
 		smblib_err(chg, "Couldn't re-run APSD rc=%d\n", rc);
 }
 
+static void smblib_therm_reapply(struct smb_charger *chg);
+
 static const struct apsd_result *smblib_update_usb_type(struct smb_charger *chg)
 {
 	const struct apsd_result *apsd_result = smblib_get_apsd_result(chg);
@@ -763,6 +765,7 @@ static const struct apsd_result *smblib_update_usb_type(struct smb_charger *chg)
 
 	smblib_dbg(chg, PR_MISC, "APSD=%s PD=%d\n",
 					apsd_result->name, chg->pd_active);
+	smblib_therm_reapply(chg);
 	return apsd_result;
 }
 
@@ -2755,6 +2758,63 @@ static void smblib_somc_thermal_fake_charging_work(struct work_struct *work)
 }
 #endif
 
+/*
+ * UMRSRN: ported from the Xiaomi 4.19 smb-lib. The beryllium thermal-engine writes
+ * battery/system_temp_level 0..15 from its batt_message tables; each level maps to an
+ * input current limit chosen by charger type (QC2, QC3, PD scaled by voltage, DCP).
+ */
+#define PD_MICRO_5P9V	5900000
+#define PD_MICRO_6P5V	6500000
+#define PD_MICRO_7P5V	7500000
+#define PD_MICRO_8P5V	8500000
+
+static int smblib_therm_charging(struct smb_charger *chg)
+{
+	int level = chg->system_temp_level, v = chg->voltage_min_uv, pct = 100;
+	int icl_ua;
+
+	if (level <= 0)
+		return vote(chg->usb_icl_votable, THERMAL_DAEMON_VOTER, false, 0);
+	if (level >= chg->thermal_levels)
+		return 0;
+
+	switch (chg->pd_active ? POWER_SUPPLY_TYPE_USB_PD : chg->real_charger_type) {
+	case POWER_SUPPLY_TYPE_USB_HVDCP:
+		icl_ua = chg->thermal_mitigation_qc2[level];
+		break;
+	case POWER_SUPPLY_TYPE_USB_HVDCP_3:
+		icl_ua = chg->thermal_mitigation_qc3[level];
+		break;
+	case POWER_SUPPLY_TYPE_USB_PD:
+		if (v > PD_MICRO_8P5V)
+			pct = 60;
+		else if (v >= PD_MICRO_7P5V)
+			pct = 65;
+		else if (v >= PD_MICRO_6P5V)
+			pct = 75;
+		else if (v >= PD_MICRO_5P9V)
+			pct = 85;
+		icl_ua = chg->thermal_mitigation_pd_base[level] * pct / 100;
+		break;
+	default:
+		icl_ua = chg->thermal_mitigation_dcp[level];
+		break;
+	}
+
+	smblib_dbg(chg, PR_MISC, "thermal level %d: icl %d uA (type %d, %d uV)\n",
+		   level, icl_ua, chg->real_charger_type, v);
+	return vote(chg->usb_icl_votable, THERMAL_DAEMON_VOTER, true, icl_ua);
+}
+
+/* charger type or PD voltage changed: apply the current level to the new source */
+static void smblib_therm_reapply(struct smb_charger *chg)
+{
+	union power_supply_propval val = { .intval = chg->system_temp_level };
+
+	if (chg->thermal_mitigation_pd_base && chg->typec_present)
+		smblib_set_prop_system_temp_level(chg, &val);
+}
+
 int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 				const union power_supply_propval *val)
 {
@@ -2784,6 +2844,17 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 		return -EINVAL;
 
 	chg->system_temp_level = val->intval;
+
+	if (chg->thermal_mitigation_pd_base) {
+		/* Xiaomi: input current per charger type, applied on plug-in */
+		if (!chg->typec_present)
+			return 0;
+		if (chg->system_temp_level >= chg->thermal_levels)
+			return vote(chg->chg_disable_votable,
+				THERMAL_DAEMON_VOTER, true, 0);
+		vote(chg->chg_disable_votable, THERMAL_DAEMON_VOTER, false, 0);
+		return smblib_therm_charging(chg);
+	}
 
 	if (chg->system_temp_level == chg->thermal_levels)
 		return vote(chg->chg_disable_votable,
@@ -3903,6 +3974,7 @@ int smblib_set_prop_pd_voltage_min(struct smb_charger *chg,
 	}
 
 	chg->voltage_min_uv = min_uv;
+	smblib_therm_reapply(chg);
 	power_supply_changed(chg->batt_psy);
 	return rc;
 }

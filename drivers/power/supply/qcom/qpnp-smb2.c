@@ -269,6 +269,48 @@ ATTRIBUTE_GROUPS(smb2);
 #define BITE_WDOG_TIMEOUT_8S		0x3
 #define BARK_WDOG_TIMEOUT_MASK		GENMASK(3, 2)
 #define BARK_WDOG_TIMEOUT_SHIFT		2
+/*
+ * UMRSRN: Xiaomi beryllium per-charger thermal ICL tables (4.19 port). All four must have
+ * the same length; that length becomes thermal_levels (16), so the thermal-engine levels
+ * 0..15 are accepted. Missing tables keep the generic qcom,thermal-mitigation FCC path.
+ */
+static int smb2_read_therm_tbl(struct smb_charger *chg, struct device_node *node,
+			       const char *name, int **tbl)
+{
+	int n = of_property_count_u32_elems(node, name);
+
+	if (n <= 0)
+		return n ? n : -EINVAL;
+	*tbl = devm_kcalloc(chg->dev, n, sizeof(int), GFP_KERNEL);
+	if (!*tbl)
+		return -ENOMEM;
+	return of_property_read_u32_array(node, name, (u32 *)*tbl, n) ?: n;
+}
+
+static int smb2_parse_xiaomi_therm(struct smb_charger *chg, struct device_node *node)
+{
+	int dcp, qc2, qc3, pd;
+
+	if (!of_find_property(node, "qcom,thermal-mitigation-pd-base", NULL))
+		return 0;
+	dcp = smb2_read_therm_tbl(chg, node, "qcom,thermal-mitigation-dcp",
+				  &chg->thermal_mitigation_dcp);
+	qc2 = smb2_read_therm_tbl(chg, node, "qcom,thermal-mitigation-qc2",
+				  &chg->thermal_mitigation_qc2);
+	qc3 = smb2_read_therm_tbl(chg, node, "qcom,thermal-mitigation-qc3",
+				  &chg->thermal_mitigation_qc3);
+	pd = smb2_read_therm_tbl(chg, node, "qcom,thermal-mitigation-pd-base",
+				 &chg->thermal_mitigation_pd_base);
+	if (dcp <= 0 || dcp != qc2 || dcp != qc3 || dcp != pd) {
+		dev_err(chg->dev, "bad xiaomi thermal tables %d/%d/%d/%d\n",
+			dcp, qc2, qc3, pd);
+		chg->thermal_mitigation_pd_base = NULL;
+		return 0;
+	}
+	chg->thermal_levels = dcp;
+	return 0;
+}
+
 static int smb2_parse_dt(struct smb2 *chip)
 {
 	struct smb_charger *chg = &chip->chg;
@@ -623,6 +665,9 @@ static int smb2_parse_dt(struct smb2 *chip)
 			return rc;
 		}
 	}
+	rc = smb2_parse_xiaomi_therm(chg, node);
+	if (rc < 0)
+		return rc;
 #endif
 
 	of_property_read_u32(node, "qcom,float-option", &chip->dt.float_option);
@@ -1242,8 +1287,36 @@ static ssize_t charging_enabled_store(struct device *dev,
 }
 static DEVICE_ATTR_RW(charging_enabled);
 
+/* thermal-engine writes battery/system_temp_level (4.19 name); 5.4 only had charge_control_limit */
+static ssize_t system_temp_level_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	struct smb_charger *chg = power_supply_get_drvdata(to_power_supply(dev));
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", chg->system_temp_level);
+}
+
+static ssize_t system_temp_level_store(struct device *dev,
+				       struct device_attribute *attr,
+				       const char *buf, size_t count)
+{
+	struct smb_charger *chg = power_supply_get_drvdata(to_power_supply(dev));
+	union power_supply_propval val;
+	int rc = kstrtoint(buf, 0, &val.intval);
+
+	if (rc)
+		return rc;
+	rc = smblib_set_prop_system_temp_level(chg, &val);
+	if (rc < 0)
+		return rc;
+	power_supply_changed(chg->batt_psy);
+	return count;
+}
+static DEVICE_ATTR_RW(system_temp_level);
+
 static struct attribute *smb2_batt_attrs[] = {
 	&dev_attr_charging_enabled.attr,
+	&dev_attr_system_temp_level.attr,
 	NULL,
 };
 ATTRIBUTE_GROUPS(smb2_batt);

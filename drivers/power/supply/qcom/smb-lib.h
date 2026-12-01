@@ -373,6 +373,11 @@ struct smb_charger {
 #if !defined(CONFIG_SOMC_CHARGER_EXTENSION)
 	int			thermal_levels;
 	int			*thermal_mitigation;
+	/* Xiaomi beryllium: ICL per charger type, indexed by system_temp_level */
+	int			*thermal_mitigation_dcp;
+	int			*thermal_mitigation_qc2;
+	int			*thermal_mitigation_qc3;
+	int			*thermal_mitigation_pd_base;
 #endif
 	int			dcp_icl_ua;
 	int			fake_capacity;
