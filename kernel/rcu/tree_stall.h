@@ -243,6 +243,56 @@ static int rcu_print_task_stall(struct rcu_node *rnp)
  * that don't support NMI-based stack dumps.  The NMI-triggered stack
  * traces are more accurate because they are printed by the target CPU.
  */
+/*
+ * UMRSRN: arm64 5.4 has no NMI backtrace, so a stalled CPU only gets "Task dump" (the idle task's stale stack).
+ * The early-boot hang on beryllium (CPU0 stuck after the WLED probe) still answers irq_work IPIs, so ask it over a
+ * normal async IPI for show_regs() of the interrupted context, and report which irq fires most on it.
+ */
+#include <linux/irq.h>
+#include <asm/irq_regs.h>
+
+static void umr_stall_ipi_bt(void *info)
+{
+	struct pt_regs *regs = get_irq_regs();
+
+	pr_err("UMRDIAG IPI on cpu%d preempt_count=%#x\n", smp_processor_id(), preempt_count());
+	if (regs)
+		show_regs(regs);
+	else
+		dump_stack();
+}
+
+static DEFINE_PER_CPU(call_single_data_t, umr_stall_csd);
+
+static void umr_stall_diag(int cpu)
+{
+	static unsigned int snap[1024];
+	unsigned int n = min_t(unsigned int, nr_irqs, ARRAY_SIZE(snap));
+	unsigned int irq, best = 0, bestd = 0;
+	call_single_data_t *csd = &per_cpu(umr_stall_csd, cpu);
+	struct irq_desc *desc;
+
+	for (irq = 0; irq < n; irq++)
+		snap[irq] = kstat_irqs_cpu(irq, cpu);
+	mdelay(20);
+	for (irq = 0; irq < n; irq++) {
+		unsigned int d = kstat_irqs_cpu(irq, cpu) - snap[irq];
+
+		if (d > bestd) {
+			bestd = d;
+			best = irq;
+		}
+	}
+	desc = bestd ? irq_to_desc(best) : NULL;
+	pr_err("UMRDIAG cpu%d top irq in 20ms: %u hwirq %lu %s +%u\n", cpu, best,
+	       desc ? desc->irq_data.hwirq : 0UL,
+	       desc && desc->action && desc->action->name ? desc->action->name : "-", bestd);
+	csd->func = umr_stall_ipi_bt;
+	csd->info = NULL;
+	if (smp_call_function_single_async(cpu, csd))
+		pr_err("UMRDIAG cpu%d previous IPI still pending: irqs off on that cpu\n", cpu);
+}
+
 static void rcu_dump_cpu_stacks(void)
 {
 	int cpu;
@@ -253,8 +303,10 @@ static void rcu_dump_cpu_stacks(void)
 		raw_spin_lock_irqsave_rcu_node(rnp, flags);
 		for_each_leaf_node_possible_cpu(rnp, cpu)
 			if (rnp->qsmask & leaf_node_cpu_bit(rnp, cpu))
-				if (!trigger_single_cpu_backtrace(cpu))
+				if (!trigger_single_cpu_backtrace(cpu)) {
 					dump_cpu_task(cpu);
+					umr_stall_diag(cpu);
+				}
 		raw_spin_unlock_irqrestore_rcu_node(rnp, flags);
 	}
 }
