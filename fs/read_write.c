@@ -573,10 +573,21 @@ static inline loff_t *file_ppos(struct file *file)
 	return file->f_mode & FMODE_STREAM ? NULL : &file->f_pos;
 }
 
+#if defined(CONFIG_KSU) && defined(CONFIG_AKEDORE_KSU_NEXT)
+/* KernelSU-Next legacy: init.rc proxy, only until init has read init.rc */
+extern bool ksu_init_rc_hook __read_mostly;
+extern void ksu_handle_sys_read(unsigned int fd);
+#endif
+
 ssize_t ksys_read(unsigned int fd, char __user *buf, size_t count)
 {
 	struct fd f = fdget_pos(fd);
 	ssize_t ret = -EBADF;
+
+#if defined(CONFIG_KSU) && defined(CONFIG_AKEDORE_KSU_NEXT)
+	if (unlikely(ksu_init_rc_hook))
+		ksu_handle_sys_read(fd);
+#endif
 
 	if (f.file) {
 		loff_t pos, *ppos = file_ppos(f.file);

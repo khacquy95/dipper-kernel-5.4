@@ -231,4 +231,12 @@ source "drivers/interconnect/Kconfig"
 source "drivers/counter/Kconfig"
 
 source "drivers/kernelsu/Kconfig"
+
+config AKEDORE_KSU_NEXT
+	bool "drivers/kernelsu is KernelSU-Next (legacy): add its sys_read and input manual hooks"
+	depends on KSU
+	default n
+	help
+	  ReSukiSU (AKEDORE 4.19) hooks init.rc and input through LSM/input_handler and rejects
+	  a read hook; KernelSU-Next legacy needs both in the kernel source.
 endmenu
