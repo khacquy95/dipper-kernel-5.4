@@ -503,3 +503,13 @@
 	qcom,fsociety-max-freq = <710000000>;
 };
 #endif
+
+/*
+ * TLMM 0-3 and 81-84 are QUP pins owned by TrustZone (same ranges as
+ * mainline sdm845/beryllium). Without this, reading /sys/kernel/debug/gpio
+ * (msm_gpio_dbg_show, e.g. from dumpstate or a kernel manager app) touches
+ * their registers -> asynchronous SError -> kernel panic + reboot.
+ */
+&tlmm {
+	gpio-reserved-ranges = <0 4>, <81 4>;
+};
