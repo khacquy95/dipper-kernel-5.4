@@ -7,6 +7,8 @@
 #include <linux/jiffies.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <asm/irq_regs.h>
+#include <linux/sched/debug.h>
 #include <linux/kthread.h>
 #include <linux/sched.h>
 #include <linux/interrupt.h>
@@ -835,6 +837,16 @@ static irqreturn_t qcom_wdt_bark_handler(int irq, void *dev_id)
 
 	if (wdog_dd->freeze_in_progress)
 		dev_info(wdog_dd->dev, "Suspend in progress\n");
+
+	/*
+	 * UMRSRN test kernel: the beryllium early hang (CPU0 stuck right after the WLED probe) still takes this IRQ
+	 * on CPU0, so the interrupted registers are exactly what CPU0 is spinning in. Print them and panic: the
+	 * panic_to_recovery warm reset keeps pstore readable, a bite ends in download mode with pstore lost.
+	 */
+	pr_emerg("UMRDIAG watchdog bark on cpu%d\n", smp_processor_id());
+	if (get_irq_regs())
+		show_regs(get_irq_regs());
+	panic("UMRDIAG watchdog bark");
 
 	qcom_wdt_trigger_bite();
 
