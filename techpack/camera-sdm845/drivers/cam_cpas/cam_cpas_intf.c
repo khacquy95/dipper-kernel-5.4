@@ -14,7 +14,6 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/platform_device.h>
-#include <linux/of_platform.h>
 #include <media/v4l2-event.h>
 #include <media/v4l2-ioctl.h>
 #include <media/v4l2-subdev.h>
@@ -651,39 +650,10 @@ static struct platform_driver cam_cpas_driver = {
 	},
 };
 
-/* UMRSRN debug (5.4): CPAS is held back by of_devlink until all its suppliers are bound; name the late ones */
-static void cam_cpas_dump_suppliers(const char *when)
-{
-	struct device_node *np = of_find_compatible_node(NULL, NULL, "qcom,cam-cpas");
-	struct platform_device *pd = np ? of_find_device_by_node(np) : NULL;
-	struct device_link *link;
-
-	of_node_put(np);
-	if (!pd) {
-		pr_err("UMRCAM %s: no cpas platform device\n", when);
-		return;
-	}
-	pr_err("UMRCAM %s: cpas bound=%d\n", when, pd->dev.driver != NULL);
-	list_for_each_entry(link, &pd->dev.links.suppliers, c_node)
-		pr_err("UMRCAM %s: supplier %s link_status=%d bound=%d\n", when,
-			dev_name(link->supplier), link->status, link->supplier->driver != NULL);
-	put_device(&pd->dev);
-}
-
 static int __init cam_cpas_dev_init_module(void)
 {
-	int rc = platform_driver_register(&cam_cpas_driver);
-
-	cam_cpas_dump_suppliers("initcall");
-	return rc;
+	return platform_driver_register(&cam_cpas_driver);
 }
-
-static int __init cam_cpas_dump_late(void)
-{
-	cam_cpas_dump_suppliers("late");
-	return 0;
-}
-late_initcall_sync(cam_cpas_dump_late);
 
 static void __exit cam_cpas_dev_exit_module(void)
 {
