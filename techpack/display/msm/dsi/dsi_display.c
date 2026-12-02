@@ -1266,24 +1266,26 @@ static void _dsi_display_setup_misr(struct dsi_display *display)
 }
 
 /*
- * beryllium: the panel is a video-mode LCD (tianma nt36672a / ebbg ft8719). It
- * shows the doze (AOD) picture only while the MDP streams it; system suspend
- * powers the pipeline down and resume sets the mode again, so with AOD on the
- * screen blinked on every suspend/resume cycle (~0.7 s) once sleeping in doze
- * worked (WLED uevent fix). Keep the system awake while a video-mode panel is
- * in LP1/LP2; screen on or off releases it, so screen-off sleep is unchanged.
+ * beryllium: the panel is a video-mode LCD (tianma nt36672a / ebbg ft8719). Its
+ * doze (AOD) picture exists only while the MDP streams it, and the vendor HWC
+ * keeps the panel in plain ON for DOZE_SUSPEND (no LP property): the kernel
+ * only sees the framework drop its suspend blocker. Every system suspend then
+ * powered the pipeline down and resume set the mode again, so AOD blinked
+ * about every 0.7 s once sleeping with the screen "off" worked (WLED uevent
+ * fix). Keep the system awake while a video-mode display is enabled; disable
+ * (screen off, no AOD) releases it, so real screen-off sleep is unchanged.
  */
-static void dsi_display_doze_wake(struct dsi_display *display, bool doze)
+static void dsi_display_video_awake(struct dsi_display *display, bool on)
 {
 	static struct wakeup_source *ws;
 
-	if (!display->panel || display->panel->panel_mode != DSI_OP_VIDEO_MODE)
+	if (display->config.panel_mode != DSI_OP_VIDEO_MODE)
 		return;
 	if (!ws)
-		ws = wakeup_source_register(NULL, "dsi_video_doze");
+		ws = wakeup_source_register(NULL, "dsi_video_on");
 	if (!ws)
 		return;
-	if (doze)
+	if (on)
 		__pm_stay_awake(ws);
 	else
 		__pm_relax(ws);
@@ -1299,9 +1301,6 @@ int dsi_display_set_power(struct drm_connector *connector,
 		DSI_ERR("invalid display/panel\n");
 		return -EINVAL;
 	}
-
-	dsi_display_doze_wake(display, power_mode == SDE_MODE_DPMS_LP1 ||
-			      power_mode == SDE_MODE_DPMS_LP2);
 
 	switch (power_mode) {
 	case SDE_MODE_DPMS_LP1:
@@ -8442,6 +8441,7 @@ int dsi_display_enable(struct dsi_display *display)
 		display->panel->panel_initialized = true;
 		DSI_DEBUG("cont splash enabled, display enable not required\n");
 		dsi_display_panel_id_notification(display);
+		dsi_display_video_awake(display, true);
 
 		return 0;
 	}
@@ -8496,6 +8496,7 @@ int dsi_display_enable(struct dsi_display *display)
 			       display->name, rc);
 			goto error_disable_panel;
 		}
+		dsi_display_video_awake(display, true);
 	} else if (display->config.panel_mode == DSI_OP_CMD_MODE) {
 		DSI_DEBUG("%s:enable command timing eng\n", __func__);
 		rc = dsi_display_cmd_engine_enable(display);
@@ -8656,7 +8657,7 @@ int dsi_display_disable(struct dsi_display *display)
 	SDE_EVT32(SDE_EVTLOG_FUNC_ENTRY);
 	mutex_lock(&display->display_lock);
 
-	dsi_display_doze_wake(display, false);
+	dsi_display_video_awake(display, false);
 
 	/* cancel delayed work */
 	if (display->poms_pending &&
