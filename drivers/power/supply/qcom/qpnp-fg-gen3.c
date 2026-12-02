@@ -2550,7 +2550,7 @@ static int fg_esr_filter_config(struct fg_dev *fg, int batt_temp,
 static void esr_filter_work(struct work_struct *work)
 {
 	struct fg_dev *fg = container_of(work,
-			struct fg_dev, status_change_work);
+			struct fg_dev, esr_filter_work);
 	int rc, batt_temp;
 
 	rc = fg_get_battery_temp(fg, &batt_temp);
