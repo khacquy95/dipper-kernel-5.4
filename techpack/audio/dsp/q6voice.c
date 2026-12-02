@@ -3,6 +3,7 @@
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
  * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
  */
+#include <linux/of.h>
 #include <linux/slab.h>
 #include <linux/kthread.h>
 #include <linux/kernel.h>
@@ -4807,7 +4808,8 @@ static int voice_send_cvp_media_fmt_info_cmd(struct voice_data *v)
 {
 	int ret = 0;
 
-	if (common.cvp_version < CVP_VERSION_2)
+	if (common.cvp_version < CVP_VERSION_2 ||
+	    common.is_legacy_dsp_v2_firmware)
 		ret = voice_send_cvp_device_channels_cmd(v);
 	else
 		ret = voice_send_cvp_channel_info_cmd(v);
@@ -10474,6 +10476,15 @@ int __init voice_init(void)
 	 * to mono
 	 */
 	common.rec_channel_count = NUM_CHANNELS_MONO;
+
+	/*
+	 * sdm845 ADSP reports CVP 2.0 + CVD 2.3 but rejects the CVPv2 channel
+	 * info command (VSS_IVOCPROC_CMD_TOPOLOGY_SET_DEV_CHANNELS v2:
+	 * ADSP_EBADPARAM -> "setup voice failed", calls silent both ways).
+	 * msm-4.19 used the legacy device channels command there.
+	 */
+	common.is_legacy_dsp_v2_firmware =
+		of_machine_is_compatible("qcom,sdm845");
 
 	mutex_init(&common.common_lock);
 
