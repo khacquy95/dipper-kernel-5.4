@@ -1864,6 +1864,15 @@ static int slim_nextdefine_ch(struct slim_device *sb, u8 chan)
 		}
 	}
 
+	/*
+	 * A zero rate (prop->ratem 0: the client defined the channel before it
+	 * knew the sample rate) gives coeff 0 and the shift loop below never
+	 * ends - the caller spins forever holding m_reconf (sdm845 tavil RX,
+	 * HAL in uninterruptible ioctl, a whole CPU at RT prio).
+	 */
+	if (!coeff)
+		return -EINVAL;
+
 	/* convert coeff to coeff-exponent */
 	exp = 0;
 	while (!done) {
