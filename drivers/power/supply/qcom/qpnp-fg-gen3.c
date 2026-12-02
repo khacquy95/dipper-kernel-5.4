@@ -2705,6 +2705,20 @@ static int fg_esr_timer_config(struct fg_dev *fg, bool sleep)
 	return 0;
 }
 
+/*
+ * Xiaomi 4.19: the resume-time ESR timer SRAM write runs from a work, so the
+ * resume callback never waits on the FG memory interface.
+ */
+static void fg_esr_timer_config_work(struct work_struct *work)
+{
+	struct fg_dev *fg = container_of(work, struct fg_dev,
+					 esr_timer_config_work.work);
+	int rc = fg_esr_timer_config(fg, false);
+
+	if (rc < 0)
+		pr_err("Error in configuring ESR timer, rc=%d\n", rc);
+}
+
 static void fg_ttf_update(struct fg_dev *fg)
 {
 	struct fg_gen3_chip *chip = container_of(fg, struct fg_gen3_chip, fg);
@@ -6086,6 +6100,7 @@ static void fg_cleanup(struct fg_gen3_chip *chip)
 	qpnp_misc_twm_notifier_unregister(&fg->twm_nb);
 	cancel_delayed_work_sync(&chip->ttf_work);
 	cancel_delayed_work_sync(&fg->sram_dump_work);
+	cancel_delayed_work_sync(&fg->esr_timer_config_work);
 	if (chip->dt.use_esr_sw)
 		alarm_cancel(&fg->esr_sw_timer);
 	cancel_work_sync(&fg->esr_sw_work);
@@ -6526,6 +6541,7 @@ static int fg_gen3_probe(struct platform_device *pdev)
 	INIT_WORK(&fg->esr_sw_work, fg_esr_sw_work);
 	INIT_DELAYED_WORK(&chip->ttf_work, ttf_work);
 	INIT_DELAYED_WORK(&fg->sram_dump_work, sram_dump_work);
+	INIT_DELAYED_WORK(&fg->esr_timer_config_work, fg_esr_timer_config_work);
 	INIT_WORK(&fg->esr_filter_work, esr_filter_work);
 #if defined(CONFIG_SOMC_CHARGER_EXTENSION)
 	INIT_DELAYED_WORK(&fg->full_delay_work, full_delay_work);
@@ -6670,6 +6686,7 @@ static int fg_gen3_suspend(struct device *dev)
 	if (rc < 0)
 		pr_err("Error in configuring ESR timer, rc=%d\n", rc);
 
+	cancel_delayed_work_sync(&fg->esr_timer_config_work);
 	cancel_delayed_work_sync(&chip->ttf_work);
 	if (fg_sram_dump)
 		cancel_delayed_work_sync(&fg->sram_dump_work);
@@ -6680,12 +6697,8 @@ static int fg_gen3_resume(struct device *dev)
 {
 	struct fg_gen3_chip *chip = dev_get_drvdata(dev);
 	struct fg_dev *fg = &chip->fg;
-	int rc;
 
-	rc = fg_esr_timer_config(fg, false);
-	if (rc < 0)
-		pr_err("Error in configuring ESR timer, rc=%d\n", rc);
-
+	schedule_delayed_work(&fg->esr_timer_config_work, 0);
 	schedule_delayed_work(&chip->ttf_work, 0);
 	if (fg_sram_dump)
 		schedule_delayed_work(&fg->sram_dump_work,

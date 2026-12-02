@@ -65,6 +65,7 @@ static int fg_config_access_mode(struct fg_dev *fg, bool access, bool burst)
 
 static int fg_run_iacs_clear_sequence(struct fg_dev *fg)
 {
+	int hw_busy = 0;
 	u8 val, hw_sts, exp_sts;
 	int rc, tries = 250;
 
@@ -157,8 +158,21 @@ static int fg_run_iacs_clear_sequence(struct fg_dev *fg)
 			return rc;
 		}
 
-		if (hw_sts != 0)
+		/*
+		 * UMRSRN: this spun forever when IMA_HW_STS stayed busy (seen on
+		 * PMI8998 right after an aborted suspend: fg_gen3_resume ->
+		 * ESR timer SRAM write -> DMA path -> here). The resume callback
+		 * never returned, the PM core waited forever and the phone looked
+		 * dead with every CPU idle (no watchdog bite). Give up after
+		 * ~2000 polls (a few hundred ms) and report it.
+		 */
+		if (hw_sts != 0) {
+			if (++hw_busy > 2000) {
+				pr_err("IMA hw_sts stuck at 0x%x, giving up\n", hw_sts);
+				return -ETIMEDOUT;
+			}
 			continue;
+		}
 
 		rc = fg_read(fg, MEM_IF_IMA_EXP_STS(fg), &exp_sts, 1);
 		if (rc < 0) {
