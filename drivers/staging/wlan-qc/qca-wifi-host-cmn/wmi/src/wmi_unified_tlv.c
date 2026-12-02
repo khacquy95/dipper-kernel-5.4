@@ -5170,8 +5170,9 @@ static bool is_service_enabled_tlv(wmi_unified_t wmi_handle,
 	}
 
 	if (service_id >= WMI_MAX_EXT_SERVICE) {
-		wmi_err("Service id %d but WMI ext2 service bitmap is NULL",
-			service_id);
+		/* WCN3990 firmware sends no ext2 bitmap: an expected "no" */
+		wmi_debug("Service id %d but WMI ext2 service bitmap is NULL",
+			  service_id);
 		return false;
 	}
 	/* if wmi_service_enabled was received with extended bitmap,
