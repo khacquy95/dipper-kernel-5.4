@@ -211,6 +211,11 @@ int wcd9xxx_cfg_slim_sch_rx(struct wcd9xxx *wcd9xxx,
 	struct wcd9xxx_ch *rx;
 	int size = ARRAY_SIZE(ch_h);
 
+	if (!rate) {
+		pr_err("%s: sample rate not set yet\n", __func__);
+		return -EINVAL;
+	}
+
 	/* Configure slave interface device */
 
 	list_for_each_entry(rx, wcd9xxx_ch_list, list) {
@@ -331,6 +336,11 @@ int wcd9xxx_cfg_slim_sch_tx(struct wcd9xxx *wcd9xxx,
 	int size = ARRAY_SIZE(ch_h);
 
 	struct slim_ch prop;
+
+	if (!rate) {
+		pr_err("%s: sample rate not set yet\n", __func__);
+		return -EINVAL;
+	}
 
 	list_for_each_entry(tx, wcd9xxx_ch_list, list) {
 		payload |= 1 << tx->shift;

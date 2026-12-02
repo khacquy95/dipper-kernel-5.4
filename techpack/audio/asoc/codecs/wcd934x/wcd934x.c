@@ -1827,6 +1827,19 @@ static int tavil_codec_enable_rx_i2c(struct snd_soc_dapm_widget *w,
 	return ret;
 }
 
+static int tavil_slim_rx_cfg(struct snd_soc_component *component,
+			     struct wcd9xxx_codec_dai_data *dai)
+{
+	struct wcd9xxx *core = dev_get_drvdata(component->dev->parent);
+
+	dai->rx_cfg_pending = false;
+	dai->bus_down_in_recovery = false;
+	tavil_codec_enable_slim_port_intr(dai, component);
+	(void) tavil_codec_enable_slim_chmask(dai, true);
+	return wcd9xxx_cfg_slim_sch_rx(core, &dai->wcd9xxx_ch_list,
+				       dai->rate, dai->bit_width, &dai->grph);
+}
+
 static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 				 struct snd_kcontrol *kcontrol,
 				 int event)
@@ -1857,14 +1870,28 @@ static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
-		dai->bus_down_in_recovery = false;
-		tavil_codec_enable_slim_port_intr(dai, component);
-		(void) tavil_codec_enable_slim_chmask(dai, true);
-		ret = wcd9xxx_cfg_slim_sch_rx(core, &dai->wcd9xxx_ch_list,
-					      dai->rate, dai->bit_width,
-					      &dai->grph);
+		/*
+		 * 5.4 hangs this on the "AIF1 PB MIX" mixer (4.19: the AIF PB
+		 * stream widget): a routing mixer write powers it while the new
+		 * BE has had no hw_params yet (e.g. speaker -> headset during
+		 * playback), dai->rate is 0. Set the channels up from
+		 * tavil_prepare() once the rate is known.
+		 */
+		if (!dai->rate) {
+			dai->rx_cfg_pending = true;
+			dev_dbg(component->dev, "%s: %s: rate unknown, defer slim cfg\n",
+				__func__, w->name);
+			break;
+		}
+		ret = tavil_slim_rx_cfg(component, dai);
 		break;
 	case SND_SOC_DAPM_POST_PMD:
+		if (dai->rx_cfg_pending) {
+			/* powered down before tavil_prepare() set it up */
+			dai->rx_cfg_pending = false;
+			dai->rate = 0;
+			break;
+		}
 		if (dsd_conf)
 			tavil_codec_mute_dsd(component, &dai->wcd9xxx_ch_list);
 
@@ -1881,6 +1908,7 @@ static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 				__func__);
 		ret = wcd9xxx_close_slim_sch_rx(core, &dai->wcd9xxx_ch_list,
 						dai->grph);
+		dai->rate = 0;
 		break;
 	}
 	return ret;
@@ -9008,9 +9036,19 @@ static int tavil_set_interpolator_rate(struct snd_soc_dai *dai,
 static int tavil_prepare(struct snd_pcm_substream *substream,
 			 struct snd_soc_dai *dai)
 {
+	struct tavil_priv *tavil = snd_soc_component_get_drvdata(dai->component);
+	struct wcd9xxx_codec_dai_data *d = &tavil->dai[dai->id];
+	int ret;
+
 	pr_debug("%s(): substream = %s  stream = %d\n", __func__,
 		 substream->name, substream->stream);
-	return 0;
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK ||
+	    !d->rx_cfg_pending || !d->rate)
+		return 0;
+	ret = tavil_slim_rx_cfg(dai->component, d);
+	dev_info(tavil->dev, "%s: %s deferred RX slim cfg at %u Hz: %d\n",
+		 __func__, dai->name, d->rate, ret);
+	return ret;
 }
 
 static int tavil_vi_hw_params(struct snd_pcm_substream *substream,
