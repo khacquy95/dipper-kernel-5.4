@@ -752,6 +752,21 @@ int32_t cam_actuator_apply_settings(struct cam_actuator_ctrl_t *a_ctrl,
 			CAM_ERR(CAM_ACTUATOR,
 				"Failed to apply settings: %d",
 				rc);
+			/*
+			 * UMRSRN: an actuator that never ACKs costs a full CCI timeout
+			 * (~0.8 s) per write, at every open and every AF move, and the
+			 * camera threads wait on it. After 3 timeouts in a row stop
+			 * talking to it until reboot (same switch as no_i2c, which can
+			 * be cleared to retry).
+			 */
+			if (rc == -ETIMEDOUT &&
+			    ++a_ctrl->i2c_timeouts >= 3 &&
+			    !(no_i2c & BIT(a_ctrl->soc_info.index))) {
+				no_i2c |= BIT(a_ctrl->soc_info.index);
+				CAM_ERR(CAM_ACTUATOR,
+					"actuator %d not answering (%d timeouts): I2C off until reboot",
+					a_ctrl->soc_info.index, a_ctrl->i2c_timeouts);
+			}
 #if defined(CONFIG_MACH_XIAOMI_SDM845)
 			return rc;
 #else
@@ -763,6 +778,8 @@ int32_t cam_actuator_apply_settings(struct cam_actuator_ctrl_t *a_ctrl,
 		}
 	}
 
+	if (rc >= 0)
+		a_ctrl->i2c_timeouts = 0;
 	return rc;
 }
 
