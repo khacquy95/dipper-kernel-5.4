@@ -760,6 +760,33 @@ error:
 	return rc;
 }
 
+/*
+ * backlight_device_set_brightness() sends a KOBJ_CHANGE uevent on every call.
+ * dsi_panel_set_backlight() runs from crtc_commit on every frame, so in AOD
+ * (about one commit per second) the NETLINK wakeup source was always pending
+ * and every suspend attempt aborted ("Pending Wakeup Sources: NETLINK", phone
+ * awake ~all of screen-off). Nobody listens to the raw WLED device (userspace
+ * uses panel0-backlight): set it directly, and only when the level changes.
+ */
+static int dsi_panel_set_wled(struct backlight_device *bd, u32 bl_lvl)
+{
+	int rc = -ENXIO;
+
+	mutex_lock(&bd->ops_lock);
+	if (bd->ops) {
+		if (bl_lvl > bd->props.max_brightness) {
+			rc = -EINVAL;
+		} else if (bd->props.brightness == bl_lvl) {
+			rc = 0;
+		} else {
+			bd->props.brightness = bl_lvl;
+			rc = backlight_update_status(bd);
+		}
+	}
+	mutex_unlock(&bd->ops_lock);
+	return rc;
+}
+
 int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 {
 	int rc = 0;
@@ -777,7 +804,7 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 
 	switch (bl->type) {
 	case DSI_BACKLIGHT_WLED:
-		rc = backlight_device_set_brightness(bl->raw_bd, bl_lvl);
+		rc = dsi_panel_set_wled(bl->raw_bd, bl_lvl);
 		break;
 	case DSI_BACKLIGHT_DCS:
 		rc = dsi_panel_update_backlight(panel, bl_lvl);
