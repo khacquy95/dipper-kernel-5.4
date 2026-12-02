@@ -8,6 +8,7 @@
 #include <linux/of.h>
 #include <linux/of_gpio.h>
 #include <linux/err.h>
+#include <linux/pm_wakeup.h>
 
 #include "msm_drv.h"
 #include "sde_connector.h"
@@ -1264,6 +1265,30 @@ static void _dsi_display_setup_misr(struct dsi_display *display)
 	}
 }
 
+/*
+ * beryllium: the panel is a video-mode LCD (tianma nt36672a / ebbg ft8719). It
+ * shows the doze (AOD) picture only while the MDP streams it; system suspend
+ * powers the pipeline down and resume sets the mode again, so with AOD on the
+ * screen blinked on every suspend/resume cycle (~0.7 s) once sleeping in doze
+ * worked (WLED uevent fix). Keep the system awake while a video-mode panel is
+ * in LP1/LP2; screen on or off releases it, so screen-off sleep is unchanged.
+ */
+static void dsi_display_doze_wake(struct dsi_display *display, bool doze)
+{
+	static struct wakeup_source *ws;
+
+	if (!display->panel || display->panel->panel_mode != DSI_OP_VIDEO_MODE)
+		return;
+	if (!ws)
+		ws = wakeup_source_register(NULL, "dsi_video_doze");
+	if (!ws)
+		return;
+	if (doze)
+		__pm_stay_awake(ws);
+	else
+		__pm_relax(ws);
+}
+
 int dsi_display_set_power(struct drm_connector *connector,
 		int power_mode, void *disp)
 {
@@ -1274,6 +1299,9 @@ int dsi_display_set_power(struct drm_connector *connector,
 		DSI_ERR("invalid display/panel\n");
 		return -EINVAL;
 	}
+
+	dsi_display_doze_wake(display, power_mode == SDE_MODE_DPMS_LP1 ||
+			      power_mode == SDE_MODE_DPMS_LP2);
 
 	switch (power_mode) {
 	case SDE_MODE_DPMS_LP1:
@@ -8627,6 +8655,8 @@ int dsi_display_disable(struct dsi_display *display)
 
 	SDE_EVT32(SDE_EVTLOG_FUNC_ENTRY);
 	mutex_lock(&display->display_lock);
+
+	dsi_display_doze_wake(display, false);
 
 	/* cancel delayed work */
 	if (display->poms_pending &&
