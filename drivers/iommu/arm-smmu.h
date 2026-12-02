@@ -334,6 +334,7 @@ struct arm_smmu_smr {
 };
 
 struct arm_smmu_device {
+	bool				wait_safe_off;
 	struct device			*dev;
 
 	void __iomem			*base;

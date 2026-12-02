@@ -17,6 +17,7 @@
 
 #define pr_fmt(fmt) "arm-smmu: " fmt
 
+#include <linux/qcom_scm.h>
 #include <linux/acpi.h>
 #include <linux/acpi_iort.h>
 #include <linux/bitfield.h>
@@ -872,6 +873,8 @@ static void arm_smmu_tlb_sync_vmid(void *cookie)
 	arm_smmu_tlb_sync_global(smmu_domain->smmu);
 }
 
+static void arm_smmu_wait_safe_off(struct arm_smmu_device *smmu);
+
 static void arm_smmu_tlb_inv_context_s1(void *cookie)
 {
 	struct arm_smmu_domain *smmu_domain = cookie;
@@ -882,6 +885,8 @@ static void arm_smmu_tlb_inv_context_s1(void *cookie)
 	bool use_tlbiall = smmu->options & ARM_SMMU_OPT_NO_ASID_RETENTION;
 	ktime_t cur = ktime_get();
 
+	if (unlikely(!smmu->wait_safe_off))
+		arm_smmu_wait_safe_off(smmu);
 	trace_tlbi_start(dev, 0);
 
 	if (!use_tlbiall) {
@@ -4266,10 +4271,39 @@ static void arm_smmu_context_bank_reset(struct arm_smmu_device *smmu)
 	}
 }
 
+/*
+ * UMRSRN: MMU-500 errata 1 (qcom,mmu500-errata-1, sdm845). With the SMMU's
+ * "wait-for-safe" logic on, every TLB sync waits for the real-time clients
+ * (display) to signal safe, i.e. up to a frame (8-16 ms at 60 Hz). 4.19 handled
+ * it per TLBI (TZ toggle + NoC throttle); mainline sdm845 turns wait-for-safe
+ * off once at reset. Without either, a camera close spent 2.5 s in ~250 TLB
+ * syncs and bursts under screen recording wedged the SMMU (RCU stall, watchdog,
+ * "TLB sync timed out"). Do what mainline does.
+ */
+static void arm_smmu_wait_safe_off(struct arm_smmu_device *smmu)
+{
+	int ret;
+
+	if (smmu->wait_safe_off ||
+	    !of_property_read_bool(smmu->dev->of_node, "qcom,mmu500-errata-1"))
+		return;
+	if (!qcom_scm_is_available())
+		return;
+	ret = qcom_scm_qsmmu500_wait_safe_toggle(false);
+	smmu->wait_safe_off = true;
+	if (ret)
+		dev_err(smmu->dev, "wait-for-safe off failed: %d\n", ret);
+	else
+		dev_info_once(smmu->dev, "MMU-500 errata 1: wait-for-safe off\n");
+}
+
 static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
 {
 	int i;
 	u32 reg;
+
+	smmu->wait_safe_off = false;	/* TZ setting is lost with the SMMU reset */
+	arm_smmu_wait_safe_off(smmu);
 
 	/* clear global FSR */
 	reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sGFSR);
