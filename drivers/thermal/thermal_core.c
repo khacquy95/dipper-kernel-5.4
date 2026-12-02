@@ -1784,7 +1784,13 @@ static struct notifier_block thermal_pm_nb = {
  * it stays on profile 0 (big cores capped from 35 C xo_therm, GPU 414 MHz).
  */
 static struct device thermal_message_dev;
-static atomic_t switch_mode = ATOMIC_INIT(10);
+/*
+ * Boot profile for the thermal-engine map: 9 = tgame (big cores capped at 2.32 GHz,
+ * CPU/GPU rules at 51 C xo) is the balanced default; 10 = nolimits ran the battery
+ * into ColorOS' "phone is hot" notice (46 C) in daily use. Write 10 to sconfig for
+ * full speed, 0 is the very conservative stock profile (caps from 35 C).
+ */
+static atomic_t switch_mode = ATOMIC_INIT(9);
 static atomic_t temp_state = ATOMIC_INIT(0);
 static char boost_buf[128];
 
