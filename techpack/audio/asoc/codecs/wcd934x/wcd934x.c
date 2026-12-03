@@ -1871,10 +1871,12 @@ static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
 		/*
-		 * Runs from the AIFx PB stream widget again (msm-5.4 had moved
-		 * it to "AIFx PB MIX", powered by a routing mixer write before
-		 * the BE got hw_params). Should the rate still be unknown (first
-		 * use since boot), set the channels up from tavil_prepare().
+		 * Runs from the "AIFx PB MIX" mixer: a routing mixer write powers
+		 * it before the AFE port starts, so the codec slim channels are
+		 * up first (on the AIF PB stream widget it ran after the AFE
+		 * SLIMBUS_6_RX start: DEVICE_START ADSP_EFAILED / no headphone
+		 * audio). The rate is 0 there until hw_params (cleared on power
+		 * down), then tavil_prepare() sets the channels up.
 		 */
 		if (!dai->rate) {
 			dai->rx_cfg_pending = true;
@@ -1888,6 +1890,7 @@ static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 		if (dai->rx_cfg_pending) {
 			/* powered down before tavil_prepare() set it up */
 			dai->rx_cfg_pending = false;
+			dai->rate = 0;
 			break;
 		}
 		if (dsd_conf)
@@ -1906,6 +1909,7 @@ static int tavil_codec_enable_rx(struct snd_soc_dapm_widget *w,
 				__func__);
 		ret = wcd9xxx_close_slim_sch_rx(core, &dai->wcd9xxx_ch_list,
 						dai->grph);
+		dai->rate = 0;
 		break;
 	}
 	return ret;
@@ -7965,11 +7969,11 @@ static const struct snd_kcontrol_new lo2_mixer[] = {
 };
 
 static const struct snd_soc_dapm_widget tavil_dapm_slim_widgets[] = {
-	SND_SOC_DAPM_AIF_IN_E("AIF4 PB", "AIF4 Playback", 0, SND_SOC_NOPM,
-		AIF4_PB, 0, tavil_codec_enable_rx,
-		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
+	SND_SOC_DAPM_AIF_IN("AIF4 PB", "AIF4 Playback", 0, SND_SOC_NOPM, 0, 0),
 
-	SND_SOC_DAPM_MIXER("AIF4 PB MIX", SND_SOC_NOPM, AIF4_PB, 0, NULL, 0),
+	SND_SOC_DAPM_MIXER_E("AIF4 PB MIX", SND_SOC_NOPM, AIF4_PB, 0,
+		NULL, 0, tavil_codec_enable_rx,
+		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
 
 	SND_SOC_DAPM_AIF_OUT_E("AIF4 VI", "VIfeed", 0, SND_SOC_NOPM,
 			       AIF4_VIFEED, 0,
@@ -8016,19 +8020,19 @@ static const struct snd_soc_dapm_widget tavil_dapm_slim_widgets[] = {
 };
 
 static const struct snd_soc_dapm_widget tavil_dapm_widgets[] = {
-	SND_SOC_DAPM_AIF_IN_E("AIF1 PB", "AIF1 Playback", 0, SND_SOC_NOPM,
-		AIF1_PB, 0, tavil_codec_enable_rx,
-		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
-	SND_SOC_DAPM_AIF_IN_E("AIF2 PB", "AIF2 Playback", 0, SND_SOC_NOPM,
-		AIF2_PB, 0, tavil_codec_enable_rx,
-		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
-	SND_SOC_DAPM_AIF_IN_E("AIF3 PB", "AIF3 Playback", 0, SND_SOC_NOPM,
-		AIF3_PB, 0, tavil_codec_enable_rx,
-		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
+	SND_SOC_DAPM_AIF_IN("AIF1 PB", "AIF1 Playback", 0, SND_SOC_NOPM, 0, 0),
+	SND_SOC_DAPM_AIF_IN("AIF2 PB", "AIF2 Playback", 0, SND_SOC_NOPM, 0, 0),
+	SND_SOC_DAPM_AIF_IN("AIF3 PB", "AIF3 Playback", 0, SND_SOC_NOPM, 0, 0),
 
-	SND_SOC_DAPM_MIXER("AIF1 PB MIX", SND_SOC_NOPM, AIF1_PB, 0, NULL, 0),
-	SND_SOC_DAPM_MIXER("AIF2 PB MIX", SND_SOC_NOPM, AIF2_PB, 0, NULL, 0),
-	SND_SOC_DAPM_MIXER("AIF3 PB MIX", SND_SOC_NOPM, AIF3_PB, 0, NULL, 0),
+	SND_SOC_DAPM_MIXER_E("AIF1 PB MIX", SND_SOC_NOPM, AIF1_PB, 0,
+		NULL, 0, tavil_codec_enable_rx,
+		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
+	SND_SOC_DAPM_MIXER_E("AIF2 PB MIX", SND_SOC_NOPM, AIF2_PB, 0,
+		NULL, 0, tavil_codec_enable_rx,
+		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
+	SND_SOC_DAPM_MIXER_E("AIF3 PB MIX", SND_SOC_NOPM, AIF3_PB, 0,
+		NULL, 0, tavil_codec_enable_rx,
+		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
 
 	WCD_DAPM_MUX("CDC_IF RX0 MUX", WCD934X_RX0, cdc_if_rx0),
 	WCD_DAPM_MUX("CDC_IF RX1 MUX", WCD934X_RX1, cdc_if_rx1),
