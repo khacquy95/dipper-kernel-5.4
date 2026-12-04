@@ -17,7 +17,7 @@ Builds
   OC835      GPU 835 MHz, experimental  branch akedore-neo-oc
 
   Zips: Akedore-NEO-k5.4-[OC835-]<KSU-SUSFS|NoSU>-<date>.zip
-  Tested on: ColorOS 17 port (A17).
+  Tested on: ColorOS 17 and HyperOS 4 ports (A17).
 
 Version name
 ------------
@@ -43,6 +43,8 @@ Fixes
   - CPU and GPU reach full speed again (were capped all the time).
   - Xiaomi thermal profiles and charging temperature limit work.
   - Android 17: BPF ring buffer and the other parts netd needs.
+  - Android 17: USB tethering and Wi-Fi hotspot work, also after several
+    tethering sessions.
 
 Notes
 -----
