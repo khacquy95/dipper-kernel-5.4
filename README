@@ -1,18 +1,73 @@
-Linux kernel
-============
+Akedore-NEO kernel 5.4 for POCO F1 (beryllium)
+==============================================
 
-There are several guides for kernel developers and users. These guides can
-be rendered in a number of formats, like HTML and PDF. Please read
-Documentation/admin-guide/README.rst first.
+  Custom Linux 5.4.302 kernel for the POCO F1, for ROMs with a 5.4 vendor.
+  Based on the Sony sdm845 5.4 kernel, with the POCO F1 drivers ported
+  from AKEDORE Next 4.19. Non-GKI, all drivers built in.
+  AKEDORE comes from the Lamaholot language (East Flores): "don't copy".
+  But go ahead and copy it, it's GPL. Lmao.
 
-In order to build the documentation, use ``make htmldocs`` or
-``make pdfdocs``.  The formatted documentation can also be read online at:
+Builds
+------
 
-    https://www.kernel.org/doc/html/latest/
+  KSU-SUSFS  ReSukiSU v4.2.0-rc3 (35171) with SUSFS v2.3.0
+  NoSU       no root (for Magisk or no root)
 
-There are various text files in the Documentation/ subdirectory,
-several of them using the Restructured Text markup notation.
+  Standard   GPU stock 710 MHz          branch akedore-neo
+  OC835      GPU 835 MHz, experimental  branch akedore-neo-oc
 
-Please read the Documentation/process/changes.rst file, as it contains the
-requirements for building and running the kernel, and information about
-the problems which may result by upgrading your kernel.
+  Zips: Akedore-NEO-k5.4-[OC835-]<KSU-SUSFS|NoSU>-<date>.zip
+  Tested on: ColorOS 17 port (A17).
+
+Version name
+------------
+
+  NoSU shows 5.4.302-Akedore-NEO. KSU-SUSFS shows 5.4.302-perf+.
+
+Install
+-------
+
+  Flash the zip in recovery (back up boot first). It only replaces the
+  kernel. The zip refuses to flash on a 4.9 ROM.
+
+Fixes
+-----
+
+  - Freeze after sleep (black screen, dead power key): fixed.
+  - Hang at the POCO logo on first boot after recovery: fixed.
+  - Phone and Bluetooth calls: sound works both ways.
+  - 3.5 mm jack: no more audio freeze, earphones play music.
+  - Bottom speaker rasp on some boots: fixed.
+  - Camera mode switch takes no extra 2.5 s, screen recording with the
+    camera open no longer crashes.
+  - CPU and GPU reach full speed again (were capped all the time).
+  - Xiaomi thermal profiles and charging temperature limit work.
+  - Android 17: BPF ring buffer and the other parts netd needs.
+
+Notes
+-----
+
+  - AOD keeps the phone awake (the panel is an LCD), so it uses battery.
+  - Build: ./build_akedore.sh [ksu|nosu], needs clang and lld.
+
+Credits
+-------
+
+  Pavel Dubrova (bartcubbins) Sony sdm845 5.4 base
+  Kaiyaa77 (@Kaiyaa77Ar)      Aozora 4.19, base of AKEDORE Next
+  Kyy (@kyzuna28)             Kyzuna dtsi
+  diphons                     SDM845 4.19 port
+  Xiaomi                      beryllium drivers
+  Sourav (AtomX)              5.4 config reference
+  Miru-Setsuna                835 MHz GPU table
+  tiann, backslashxx          KernelSU
+  ReSukiSU team               ReSukiSU
+  KernelSU-Next team          input and init.rc hooks
+  simonpunk                   SUSFS
+  LineageOS / Bruno Martins   warm reboot
+  Andrii Nakryiko, Martin KaFai Lau, Stanislav Fomichev
+                              upstream BPF backports
+  Greg Kroah-Hartman          Linux 5.4 stable
+  osm0sis                     AnyKernel3
+
+  License: GPL-2.0. Built by UMRSRN (@umrsrn1318).
