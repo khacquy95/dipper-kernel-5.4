@@ -20,7 +20,7 @@ jobs:
       - name: Cai dat trinh bien dich Clang va cac goi ho tro
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick libncurses-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi zstd wget clang lld llvm
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses-dev libssl-dev libxml2-utils lzop python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi zstd wget clang lld llvm
 
       - name: Chay lenh Build Kernel
         run: |
