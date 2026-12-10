@@ -15,9 +15,9 @@ Builds
   NoSU       no root (for Magisk or no root)
 
   Standard   GPU stock 710 MHz          branch akedore-neo
-  OC835      GPU 835 MHz, experimental  branch akedore-neo-oc
+  OC803      GPU 803 MHz, experimental  branch akedore-neo-oc
 
-  Zips: Akedore-NEO-k5.4-[OC835-]<KSU-SUSFS|NoSU>-<date>.zip
+  Zips: Akedore-NEO-k5.4-[OC803-]<KSU-SUSFS|NoSU>-<date>.zip
   Tested on: ColorOS 17 and HyperOS 4 ports (A17).
 
 Version name
@@ -64,7 +64,7 @@ Credits
   diphons                     SDM845 4.19 port
   Xiaomi                      beryllium drivers
   Sourav (AtomX)              5.4 config reference
-  Miru-Setsuna                835 MHz GPU table
+  Miru-Setsuna                GPU overclock table
   tiann, backslashxx          KernelSU
   ReSukiSU team               ReSukiSU
   KernelSU-Next team          input and init.rc hooks
