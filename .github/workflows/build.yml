@@ -1,10 +1,10 @@
-name: Build Akedore-NEO Mi 8
+name: Build Kernel 5.4 cho Xiaomi Mi 8
 
 on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: 'Chon loai build (ksu hoac nosu)'
+        description: 'Chọn loại build (gõ ksu hoặc nosu)'
         required: true
         default: 'ksu'
 
@@ -12,23 +12,36 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Tai ma nguon (Checkout)
+      - name: Tải mã nguồn
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Cai dat trinh bien dich Clang va cac goi ho tro
+      - name: Cài đặt trình biên dịch Clang và công cụ
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses-dev libssl-dev libxml2-utils lzop python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi zstd wget clang lld llvm
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses-dev libssl-dev libxml2-utils lzop python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi zstd wget clang lld llvm zip
 
-      - name: Chay lenh Build Kernel
+      - name: Biên dịch Kernel
         run: |
           chmod +x build_akedore.sh
           ./build_akedore.sh ${{ github.event.inputs.build_type }}
 
-      - name: Tai file Image.gz-dtb thanh pham len (Upload Artifact)
+      - name: Đóng gói file ZIP AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          cd AnyKernel3
+          rm -rf .git README.md
+          sed -i 's/do.devicecheck=1/do.devicecheck=1/g' anykernel.sh
+          sed -i 's/device.name1=maguro/device.name1=dipper/g' anykernel.sh
+          sed -i 's/device.name2=toro/device.name2=umi/g' anykernel.sh
+          sed -i 's|BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|BLOCK=/dev/block/bootdevice/by-name/boot;|g' anykernel.sh
+          sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=0;/g' anykernel.sh
+          cp ../out-${{ github.event.inputs.build_type }}/arch/arm64/boot/Image.gz-dtb .
+          zip -r9 ../Akedore-NEO-Dipper-${{ github.event.inputs.build_type }}.zip * -x .git\* README.md \*placeholder
+
+      - name: Xuất file ZIP
         uses: actions/upload-artifact@v4
         with:
           name: Akedore-NEO-Dipper-${{ github.event.inputs.build_type }}
-          path: out-${{ github.event.inputs.build_type }}/arch/arm64/boot/Image.gz-dtb
+          path: Akedore-NEO-Dipper-${{ github.event.inputs.build_type }}.zip
