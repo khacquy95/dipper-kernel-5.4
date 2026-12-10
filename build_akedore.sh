@@ -19,7 +19,7 @@ esac
 M="make -j$(nproc) O=$O LOCALVERSION= ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm
    OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip HOSTCC=gcc HOSTCXX=g++
    CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS=-Wno-error"
-$M beryllium_defconfig
+$M dipper_defconfig
 scripts/config --file $O/.config -d LOCALVERSION_AUTO $CFG
 $M olddefconfig
 $M Image.gz-dtb
