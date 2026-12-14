@@ -665,9 +665,8 @@ static int qusb_phy_init(struct usb_phy *phy)
 	reg = readb_relaxed(qphy->base + qphy->phy_reg[PLL_COMMON_STATUS_ONE]);
 	dev_dbg(phy->dev, "QUSB2PHY_PLL_COMMON_STATUS_ONE:%x\n", reg);
 	/*
-	 * CORE_READY is not set yet at this point on beryllium (status 0x40
-	 * on every boot, also on 4.19; polling ~1.6 ms did not change it)
-	 * while USB, adb and PD charging work: log it, no WARN stack trace.
+	 * CORE_READY is not set yet at this point on beryllium and USB works
+	 * anyway, so don't WARN.
 	 */
 	if (!(reg & CORE_READY_STATUS))
 		dev_err(phy->dev, "QUSB PHY PLL LOCK fails:%x\n", reg);

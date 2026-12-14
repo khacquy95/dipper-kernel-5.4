@@ -373,7 +373,7 @@ static int tas2559_dev_bulk_read(struct tas2559_priv *pTAS2559,
 					   TAS2559_BOOK_ID(nRegister), TAS2559_PAGE_ID(nRegister));
 
 	if (nResult >= 0) {
-		/* one transfer (msm-4.9); the 4.19 STRIDE loop re-read all nLength bytes nLength/4 times */
+		/* one transfer is enough, as in msm-4.9 */
 		reg = TAS2559_PAGE_REG(nRegister);
 
 		if (chn == DevA)

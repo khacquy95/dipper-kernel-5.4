@@ -2462,9 +2462,9 @@ static int dwc3_gadget_run_stop(struct dwc3 *dwc, int is_on, int suspend)
 	}
 
 	do {
-		/* AKEDORE Neo: linux-stable 5.4.29x made this usleep_range(1000, 2000), but the CAF callers
-		 * (dwc3_gadget_pullup -> dwc3_gadget_run_stop_util) hold dwc->lock with IRQs off: "scheduling while
-		 * atomic" -> "Aiee, killing interrupt handler" panic when the USB gadget HAL binds the UDC. Busy-wait.
+		/*
+		 * dwc3_gadget_run_stop_util() gets here with dwc->lock held and
+		 * irqs off, so don't sleep.
 		 */
 		udelay(20);
 		reg = dwc3_readl(dwc->regs, DWC3_DSTS);

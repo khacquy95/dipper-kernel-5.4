@@ -74,7 +74,7 @@ struct bpf_map_ops {
 				     u64 *imm, u32 off);
 	int (*map_direct_value_meta)(const struct bpf_map *map,
 				     u64 imm, u32 *off);
-	/* AKEDORE Neo: memory-mapping + poll of map fds (upstream 5.5 / 5.8, used by BPF ringbuf) */
+	/* mmap() and poll() of map fds */
 	int (*map_mmap)(struct bpf_map *map, struct vm_area_struct *vma);
 	__poll_t (*map_poll)(struct bpf_map *map, struct file *filp,
 			     struct poll_table_struct *pts);

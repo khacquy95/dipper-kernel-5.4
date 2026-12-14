@@ -19,9 +19,9 @@
 		"MADINPUT", "MCLK",
 		"hifi amp", "LINEOUT1",
 		"hifi amp", "LINEOUT2",
-		/* AKEDORE Neo: 5.4 wcd934x MIC BIAS widgets are SUPPLY (4.19: MICBIAS), so a mic widget takes its bias as a
-		 * source (Sony 5.4 style); the 4.19 "MIC BIASx" <- mic routes failed snd_soc_register_card with -EINVAL.
-		 * Same mic -> AMIC / bias mapping as 4.19.
+		/*
+		 * MIC BIAS is a supply widget in 5.4, so the mics take their bias
+		 * as a source. The other way round fails with -EINVAL.
 		 */
 		"AMIC2", "Headset Mic",
 		"Headset Mic", "MIC BIAS2",

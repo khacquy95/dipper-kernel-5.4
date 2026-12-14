@@ -346,8 +346,9 @@ SND_SOC_DAILINK_DEFS(slimbus_0_rx,
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
 
 #if defined(CONFIG_MACH_XIAOMI_SDM845)
-/* AKEDORE Neo: beryllium has no WSA881x (TI tas2559 amps): as in 4.19 the capture BE is tavil_tx1 only, else the card
- * waits for wsa-codec.1..4 forever (ASoC: failed to init link SLIMBUS_0_TX: -517, no sound card, no audioserver).
+/*
+ * beryllium has no WSA881x. With the wsa codecs in this link the card waits
+ * for them forever and never registers.
  */
 SND_SOC_DAILINK_DEFS(slimbus_0_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-dev.16385")),

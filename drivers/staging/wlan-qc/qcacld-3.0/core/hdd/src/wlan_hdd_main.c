@@ -18133,10 +18133,9 @@ static int __init hdd_module_init(void)
 }
 
 /*
- * UMRSRN: beryllium vendors were made for the 4.9/4.19 qcacld, which creates /dev/wlan at init; their wifi HAL only
- * writes ON there and nothing writes /sys/kernel/boot_wlan/boot_wlan, so this qcacld never loaded (no wlan0). Do
- * the boot_wlan load ourselves once every device initcall (icnss) has run. The psoc probe still waits for WLAN FW
- * ready, long after /vendor is mounted. A later boot_wlan write just returns -EALREADY.
+ * The beryllium wifi HAL writes ON to /dev/wlan and never touches
+ * /sys/kernel/boot_wlan/boot_wlan, so load the driver here once the device
+ * initcalls are done. A later boot_wlan write returns -EALREADY.
  */
 static int __init hdd_autoload(void)
 {

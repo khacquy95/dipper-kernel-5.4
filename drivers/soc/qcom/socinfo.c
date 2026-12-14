@@ -1088,9 +1088,9 @@ static void socinfo_populate_sysfs(struct qcom_socinfo *qcom_socinfo)
 		&dev_attr_raw_device_number.attr;
 	case SOCINFO_VERSION(0, 11):
 	case SOCINFO_VERSION(0, 10):
-		/* AKEDORE Neo: serial_number comes from the generic soc bus attribute (qs->attr.serial_number); the custom
-		 * duplicate made soc_device_register() fail with -EEXIST -> no /sys/devices/soc0 -> display HAL "Cannot open
-		 * soc id file" -> primary display not created -> composer hang (no boot on 5.4).
+		/*
+		 * serial_number already comes from the soc bus attributes. Adding
+		 * it again makes soc_device_register() fail with -EEXIST.
 		 */
 	case SOCINFO_VERSION(0, 9):
 		msm_custom_socinfo_attrs[i++] = &dev_attr_foundry_id.attr;

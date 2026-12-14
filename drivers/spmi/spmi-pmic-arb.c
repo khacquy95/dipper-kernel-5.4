@@ -816,14 +816,11 @@ static void qpnpint_irq_domain_map(struct spmi_pmic_arb *pmic_arb,
 }
 
 /*
- * UMRSRN: genirq starts every new mapping disabled and "masked", but the PMIC
- * keeps whatever enable the previous OS left (OFox leaves wled_ovp_irq on).
- * Until the driver requests it, each event takes the disabled path of
- * handle_edge_irq(): mask_irq() is skipped because the irq already looks
- * masked, only the ack runs and re-arms the latch. WLED init raising OVP
- * again and again livelocked CPU0 that way right after the WLED probe: the
- * POCO-logo hang of the first boot after recovery. Make the hardware match
- * the descriptor when the irq is mapped; activate() repeats it at request.
+ * genirq starts a new mapping disabled and masked, but the PMIC keeps the
+ * enable bit the previous OS left behind. Such an irq only gets acked and
+ * fires again, which can lock up the CPU (wled_ovp_irq after recovery).
+ * Disable it in hardware when it is mapped; activate() does the same at
+ * request time.
  */
 static void qpnpint_irq_quench(struct spmi_pmic_arb *pmic_arb,
 			       irq_hw_number_t hwirq)

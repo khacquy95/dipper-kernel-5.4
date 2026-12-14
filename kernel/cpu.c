@@ -1628,10 +1628,8 @@ static struct cpuhp_step cpuhp_hp_states[] = {
 		.teardown.single	= smpcfd_dying_cpu,
 	},
 	/*
-	 * UMRSRN: v5.4.290 stable "hrtimers: Handle CPU state correctly on hotplug"
-	 * moved the per-CPU hrtimer reset out of hrtimers_prepare_cpu() into
-	 * hrtimers_cpu_starting(), but the merge into this tree lost the hotplug
-	 * state that calls it. Only the boot CPU ever ran it.
+	 * hrtimers_prepare_cpu() no longer resets the per-CPU hrtimer state,
+	 * hrtimers_cpu_starting() does.
 	 */
 	[CPUHP_AP_HRTIMERS_DYING] = {
 		.name			= "hrtimers:dying",

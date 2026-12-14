@@ -4272,13 +4272,10 @@ static void arm_smmu_context_bank_reset(struct arm_smmu_device *smmu)
 }
 
 /*
- * UMRSRN: MMU-500 errata 1 (qcom,mmu500-errata-1, sdm845). With the SMMU's
- * "wait-for-safe" logic on, every TLB sync waits for the real-time clients
- * (display) to signal safe, i.e. up to a frame (8-16 ms at 60 Hz). 4.19 handled
- * it per TLBI (TZ toggle + NoC throttle); mainline sdm845 turns wait-for-safe
- * off once at reset. Without either, a camera close spent 2.5 s in ~250 TLB
- * syncs and bursts under screen recording wedged the SMMU (RCU stall, watchdog,
- * "TLB sync timed out"). Do what mainline does.
+ * MMU-500 errata 1 on sdm845: with wait-for-safe on, a TLB sync waits for
+ * the display to signal safe, up to a whole frame. Under load this ends in
+ * "TLB sync timed out" and a stuck SMMU. Turn it off once at reset, as
+ * mainline does.
  */
 static void arm_smmu_wait_safe_off(struct arm_smmu_device *smmu)
 {

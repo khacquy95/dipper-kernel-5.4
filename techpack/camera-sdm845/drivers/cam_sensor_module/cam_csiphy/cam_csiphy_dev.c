@@ -189,7 +189,7 @@ static int32_t cam_csiphy_platform_probe(struct platform_device *pdev)
 	rc = cam_cpas_register_client(&cpas_parms);
 	if (rc) {
 		CAM_ERR(CAM_CSIPHY, "CPAS registration failed rc: %d", rc);
-		/* UMRSRN: unregister the subdev before freeing it (see cam_cci_dev.c) */
+		/* already in the media graph, unregister before freeing */
 		cam_unregister_subdev(&new_csiphy_dev->v4l2_dev_str);
 		goto csiphy_no_resource;
 	}

@@ -761,12 +761,10 @@ error:
 }
 
 /*
- * backlight_device_set_brightness() sends a KOBJ_CHANGE uevent on every call.
- * dsi_panel_set_backlight() runs from crtc_commit on every frame, so in AOD
- * (about one commit per second) the NETLINK wakeup source was always pending
- * and every suspend attempt aborted ("Pending Wakeup Sources: NETLINK", phone
- * awake ~all of screen-off). Nobody listens to the raw WLED device (userspace
- * uses panel0-backlight): set it directly, and only when the level changes.
+ * backlight_device_set_brightness() sends a uevent on every call, and this runs
+ * on every frame. In AOD that keeps the NETLINK wakeup source busy and no
+ * suspend succeeds. Userspace uses panel0-backlight, so set the WLED directly
+ * and only when the level changes.
  */
 static int dsi_panel_set_wled(struct backlight_device *bd, u32 bl_lvl)
 {

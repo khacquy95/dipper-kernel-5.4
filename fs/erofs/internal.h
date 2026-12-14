@@ -466,7 +466,7 @@ static inline int z_erofs_load_lz4_config(struct super_block *sb,
 #define lru_to_page(head) (list_entry((head)->prev, struct page, lru))
 #endif
 
-/* 5.4 (AKEDORE Neo): attach_page_private/detach_page_private were added in 5.8 */
+/* attach_page_private/detach_page_private were added in 5.8 */
 #include <linux/version.h>
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 static inline void attach_page_private(struct page *page, void *data)

@@ -126,9 +126,9 @@ enum {
 #define TOPOLOGY_SPECIFIC_CHANNEL_INFO
 #define MSM_SPKR_PROT_SPV3
 #define MSM_SPKR_PROT_SPV4
-/* UMRSRN: no MSM_CMA_MEM_ALLOC - the sdm845 (beryllium) libacdbloader ABI has no cal_data.cma_mem, its
- * audio_cal_basic is 32 bytes. With the field every cal ioctl fails "Invalid size sent to driver: 32 ... min
- * size is 36" -> ACDB init fails -> sound trigger HAL open fails -> SoundTriggerMiddleware loop -> watchdog.
+/*
+ * The sdm845 libacdbloader has no cal_data.cma_mem, its audio_cal_basic is
+ * 32 bytes. With MSM_CMA_MEM_ALLOC defined every cal ioctl fails.
  */
 
 enum {
