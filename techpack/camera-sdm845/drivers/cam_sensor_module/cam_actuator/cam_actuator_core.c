@@ -715,11 +715,9 @@ int32_t cam_actuator_slaveInfo_pkt_parser(struct cam_actuator_ctrl_t *a_ctrl,
 }
 
 /*
- * UMRSRN beryllium: bit N = actuator cell-index N gets its I2C settings dropped and reported as applied. A dead AF
- * actuator fails every CCI write with -110 after ~0.8 s and CamX keeps sending lens moves and a park sequence on close
- * (2-3 fps API1 preview, ~7 s camera close = Settings QR scanner ANR). Reporting "no actuator" in the sensor caps
- * instead breaks CamX session re-creation (cached actuator index). Off by default; the ROM's opt-in camfix rc
- * (persist.sys.beryllium.camfix=1) sets it.
+ * Bit N drops the I2C settings of actuator N and reports them as applied. A
+ * dead AF actuator times out on every write (about 0.8 s), which makes the
+ * preview slow and the camera take seconds to close. Off by default.
  */
 static uint no_i2c;
 module_param(no_i2c, uint, 0644);
@@ -753,11 +751,8 @@ int32_t cam_actuator_apply_settings(struct cam_actuator_ctrl_t *a_ctrl,
 				"Failed to apply settings: %d",
 				rc);
 			/*
-			 * UMRSRN: an actuator that never ACKs costs a full CCI timeout
-			 * (~0.8 s) per write, at every open and every AF move, and the
-			 * camera threads wait on it. After 3 timeouts in a row stop
-			 * talking to it until reboot (same switch as no_i2c, which can
-			 * be cleared to retry).
+			 * Every write to a dead actuator costs a full CCI timeout.
+			 * After 3 in a row set its no_i2c bit, clear it to retry.
 			 */
 			if (rc == -ETIMEDOUT &&
 			    ++a_ctrl->i2c_timeouts >= 3 &&

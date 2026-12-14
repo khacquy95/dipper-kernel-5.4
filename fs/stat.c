@@ -576,7 +576,7 @@ SYSCALL_DEFINE2(lstat64, const char __user *, filename,
 	return error;
 }
 
-/* as AKEDORE 4.19: not called in KSU_MANUAL_HOOK builds */
+/* not called in KSU_MANUAL_HOOK builds */
 #if defined(CONFIG_KSU) && !defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KSU_SUSFS)
 extern void ksu_handle_fstat64_ret(unsigned long *fd, struct stat64 __user **statbuf_ptr);
 #endif

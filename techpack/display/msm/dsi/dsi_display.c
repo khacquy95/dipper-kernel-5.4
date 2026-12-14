@@ -1266,14 +1266,9 @@ static void _dsi_display_setup_misr(struct dsi_display *display)
 }
 
 /*
- * beryllium: the panel is a video-mode LCD (tianma nt36672a / ebbg ft8719). Its
- * doze (AOD) picture exists only while the MDP streams it, and the vendor HWC
- * keeps the panel in plain ON for DOZE_SUSPEND (no LP property): the kernel
- * only sees the framework drop its suspend blocker. Every system suspend then
- * powered the pipeline down and resume set the mode again, so AOD blinked
- * about every 0.7 s once sleeping with the screen "off" worked (WLED uevent
- * fix). Keep the system awake while a video-mode display is enabled; disable
- * (screen off, no AOD) releases it, so real screen-off sleep is unchanged.
+ * The panel is a video-mode LCD, so AOD is only visible while the MDP streams
+ * it. A system suspend powers the pipeline down and makes AOD blink. Hold a
+ * wakeup source while a video-mode display is enabled.
  */
 static void dsi_display_video_awake(struct dsi_display *display, bool on)
 {

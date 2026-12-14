@@ -1917,7 +1917,7 @@ struct lsm_params_info_v2_32 {
 	u32 model_id;
 };
 
-/* UMRSRN: the sdm845 sound-trigger HAL (4.19 UAPI) sends lsm_params_info_v2 without model_id (24 bytes) */
+/* the sdm845 sound trigger HAL sends lsm_params_info_v2 without model_id */
 struct lsm_params_info_v2_32_nomodel {
 	u32 module_id;
 	u32 param_id;

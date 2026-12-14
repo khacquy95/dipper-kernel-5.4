@@ -401,7 +401,7 @@ static void array_map_free(struct bpf_map *map)
 		bpf_map_area_free(array);
 }
 
-/* AKEDORE Neo: upstream v5.5 fc9702273e2e array_map_mmap() */
+/* mmap() of BPF_F_MMAPABLE arrays */
 static int array_map_mmap(struct bpf_map *map, struct vm_area_struct *vma)
 {
 	struct bpf_array *array = container_of(map, struct bpf_array, map);

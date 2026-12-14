@@ -2759,9 +2759,8 @@ static void smblib_somc_thermal_fake_charging_work(struct work_struct *work)
 #endif
 
 /*
- * UMRSRN: ported from the Xiaomi 4.19 smb-lib. The beryllium thermal-engine writes
- * battery/system_temp_level 0..15 from its batt_message tables; each level maps to an
- * input current limit chosen by charger type (QC2, QC3, PD scaled by voltage, DCP).
+ * thermal-engine writes battery/system_temp_level 0..15. Each level maps to an
+ * input current limit for the charger type (QC2, QC3, PD scaled by voltage, DCP).
  */
 #define PD_MICRO_5P9V	5900000
 #define PD_MICRO_6P5V	6500000

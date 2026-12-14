@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * BPF ring buffer (upstream v5.8 457f44363a88 + later fixes), AKEDORE Neo 5.4 backport from the AKEDORE Next
- * 4.19 UPSTREAM series: enforce power-of-2 size, deny oversized reserve, overrun fix, VM_MAP, r/o producer pages,
- * kmemleak. 5.4 has no map_meta_equal / map BTF ids.
+ * BPF ring buffer, backport of 457f44363a88 (v5.8) and later fixes.
+ * There is no map_meta_equal and no map BTF id in 5.4.
  */
 #include <linux/bpf.h>
 #include <linux/err.h>

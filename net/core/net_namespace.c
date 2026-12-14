@@ -302,7 +302,7 @@ bool peernet_has_id(struct net *net, struct net *peer)
 	return peernet2id(net, peer) >= 0;
 }
 
-/* AKEDORE Neo: upstream v5.7 f318903c0bf4 netns cookie (bpf_get_netns_cookie) */
+/* netns cookie, see f318903c0bf4 */
 static atomic64_t net_cookie_gen;
 
 u64 net_gen_cookie(struct net *net)

@@ -158,9 +158,7 @@ void *bpf_map_area_alloc(u64 size, int numa_node)
 					   flags, __builtin_return_address(0));
 }
 
-/* AKEDORE Neo: upstream v5.5 fc9702273e2e - page-aligned, user-mappable map memory (BPF_F_MMAPABLE arrays).
- * kmalloc()'ed memory can't be mmap()'ed: vmalloc_user() returns zeroed VM_USERMAP memory (one NUMA node here).
- */
+/* kmalloc()ed memory can't be mmap()ed, vmalloc_user() memory can. */
 void *bpf_map_area_mmapable_alloc(u64 size, int numa_node)
 {
 	if (size >= SIZE_MAX || !PAGE_ALIGNED(size))
@@ -440,10 +438,10 @@ static ssize_t bpf_dummy_write(struct file *filp, const char __user *buf,
 	return -EINVAL;
 }
 
-/* AKEDORE Neo: mmap()/poll() of map fds, upstream v5.5 fc9702273e2e ("bpf: Add mmap() support for BPF_MAP_TYPE_ARRAY",
- * core part only) + 1f6cb19be2e2 (no re-mmap() as writable) + 4fe2f3e4b2c1 (no writable mmap() of read-only maps) and
- * v5.8 457f44363a88 (poll). Only maps with ->map_mmap (the BPF ringbuf) can be mapped. The vma pins the file, which pins
- * the map, so no extra map reference is taken.
+/*
+ * mmap() and poll() of map fds (fc9702273e2e, 1f6cb19be2e2, 4fe2f3e4b2c1 and
+ * 457f44363a88). The vma pins the file and the file pins the map, so no extra
+ * map reference is taken.
  */
 /* called for any extra memory-mapped regions (except initial) */
 static void bpf_map_mmap_open(struct vm_area_struct *vma)

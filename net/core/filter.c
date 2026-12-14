@@ -4236,8 +4236,9 @@ static const struct bpf_func_proto bpf_get_socket_cookie_proto = {
 	.arg1_type      = ARG_PTR_TO_CTX,
 };
 
-/* AKEDORE Neo: cookies for cgroup sock programs (ctx = struct sock): upstream v5.9 0e53d9e5ddb2 (socket cookie)
- * and v5.7 f318903c0bf4 (netns cookie, bpf_get_netns_cookie(NULL) = init_net). Android 17 netd inet_create.
+/*
+ * Cookies for cgroup sock programs, where ctx is a struct sock (0e53d9e5ddb2,
+ * f318903c0bf4). bpf_get_netns_cookie(NULL) returns the one of init_net.
  */
 BPF_CALL_1(bpf_get_socket_cookie_sock, struct sock *, ctx)
 {
@@ -6137,7 +6138,7 @@ bpf_base_func_proto(enum bpf_func_id func_id)
 		return &bpf_ktime_get_ns_proto;
 	case BPF_FUNC_ktime_get_boot_ns:
 		return &bpf_ktime_get_boot_ns_proto;
-	/* AKEDORE Neo: BPF ringbuf (upstream v5.8 457f44363a88) */
+	/* ring buffer */
 	case BPF_FUNC_ringbuf_output:
 		return &bpf_ringbuf_output_proto;
 	case BPF_FUNC_ringbuf_reserve:
@@ -6178,7 +6179,7 @@ sock_filter_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
 		return &bpf_get_current_uid_gid_proto;
 	case BPF_FUNC_get_local_storage:
 		return &bpf_get_local_storage_proto;
-	/* AKEDORE Neo: helpers Android 17 netd uses in cgroupsock/inet_create + inet_release (upstream 5.7-5.10) */
+	/* used by netd in cgroupsock/inet_create and inet_release */
 	case BPF_FUNC_get_socket_cookie:
 		return &bpf_get_socket_cookie_sock_proto;
 	case BPF_FUNC_get_netns_cookie:
@@ -6273,8 +6274,9 @@ cg_skb_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
 		return &bpf_skb_cgroup_id_proto;
 #endif
 #ifdef CONFIG_INET
-	/* AKEDORE Neo: socket lookup from cgroup skb (upstream; bpf_skc_lookup() takes the netns from skb->sk when
-	 * there is no skb->dev, as on egress) - Android 17 netd ingress/egress stats programs.
+	/*
+	 * Socket lookup from cgroup skb. There is no skb->dev on egress, so
+	 * the netns comes from skb->sk.
 	 */
 	case BPF_FUNC_sk_lookup_tcp:
 		return &bpf_sk_lookup_tcp_proto;

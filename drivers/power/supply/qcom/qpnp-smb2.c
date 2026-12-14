@@ -270,9 +270,9 @@ ATTRIBUTE_GROUPS(smb2);
 #define BARK_WDOG_TIMEOUT_MASK		GENMASK(3, 2)
 #define BARK_WDOG_TIMEOUT_SHIFT		2
 /*
- * UMRSRN: Xiaomi beryllium per-charger thermal ICL tables (4.19 port). All four must have
- * the same length; that length becomes thermal_levels (16), so the thermal-engine levels
- * 0..15 are accepted. Missing tables keep the generic qcom,thermal-mitigation FCC path.
+ * Per-charger thermal ICL tables. All four must have the same length, which
+ * becomes thermal_levels. Without them the generic qcom,thermal-mitigation
+ * FCC path is used.
  */
 static int smb2_read_therm_tbl(struct smb_charger *chg, struct device_node *node,
 			       const char *name, int **tbl)
@@ -1259,9 +1259,8 @@ static const struct power_supply_desc batt_psy_desc = {
 };
 
 /*
- * UMRSRN: 4.19's battery psy had charging_enabled (chg_disable_votable, USER_VOTER). 5.4 QGKI
- * dropped the vendor psy props, and LineageOS' health HAL (charging control) spins every 10 ms
- * until one of its nodes exists: ~3% CPU + 100 wakeups/s forever. Same node, as a device attr.
+ * battery/charging_enabled from 4.19. The LineageOS health HAL keeps polling
+ * every 10 ms until it finds a charging control node.
  */
 static ssize_t charging_enabled_show(struct device *dev,
 				     struct device_attribute *attr, char *buf)

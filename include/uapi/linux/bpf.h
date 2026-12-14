@@ -140,7 +140,7 @@ enum bpf_map_type {
 	BPF_MAP_TYPE_STACK,
 	BPF_MAP_TYPE_SK_STORAGE,
 	BPF_MAP_TYPE_DEVMAP_HASH,
-	BPF_MAP_TYPE_STRUCT_OPS,	/* AKEDORE Neo: placeholder (upstream numbering), not implemented */
+	BPF_MAP_TYPE_STRUCT_OPS,	/* not implemented, keeps the numbering */
 	BPF_MAP_TYPE_RINGBUF,
 };
 
@@ -205,7 +205,7 @@ enum bpf_attach_type {
 	BPF_CGROUP_UDP6_RECVMSG,
 	BPF_CGROUP_GETSOCKOPT,
 	BPF_CGROUP_SETSOCKOPT,
-	/* AKEDORE Neo: 23..33 are placeholders keeping the upstream numbering, not supported */
+	/* 23..33 keep the upstream numbering, not supported */
 	BPF_TRACE_RAW_TP,
 	BPF_TRACE_FENTRY,
 	BPF_TRACE_FEXIT,
@@ -363,7 +363,7 @@ enum bpf_attach_type {
 /* Clone map from listener for newly accepted socket */
 #define BPF_F_CLONE		(1U << 9)
 
-/* Enable memory-mapping BPF map (AKEDORE Neo: upstream v5.5, ARRAY only) */
+/* Enable memory-mapping BPF map */
 #define BPF_F_MMAPABLE		(1U << 10)
 
 /* flags for BPF_PROG_QUERY */

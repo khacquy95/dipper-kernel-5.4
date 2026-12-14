@@ -1909,7 +1909,7 @@ static inline bool may_mandlock(void)
  * unixes. Our API is identical to OSF/1 to avoid making a mess of AMD
  */
 
-/* path_umount (upstream 5.9, used by KernelSU's umount feature), as in AKEDORE 4.19 */
+/* path_umount() from 5.9, used by KernelSU */
 static int can_umount(const struct path *path, int flags)
 {
 	struct mount *mnt = real_mount(path->mnt);

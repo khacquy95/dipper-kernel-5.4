@@ -1980,11 +1980,9 @@ static void status_change_work(struct work_struct *work)
 
 	/*
 	 * re-run election for FCC/FV/ICL once to ensure all votes are
-	 * reflected on hardware (4.19 did it once, when main_psy appeared).
-	 * UMRSRN: doing it on every run loops forever: usb_icl_vote_callback
-	 * re-queues this work after PL_DELAY_MS whenever ICL > 1.4 A (INT_MAX
-	 * with no voter, i.e. unplugged), so a kworker woke every 3 s for good,
-	 * spammed "Couldn't set main current_max" and redid the AICL step.
+	 * reflected on hardware. Doing it on every run never ends, since
+	 * usb_icl_vote_callback() queues this work again when ICL is above
+	 * 1.4 A.
 	 */
 	if (!chip->votes_synced) {
 		chip->votes_synced = true;

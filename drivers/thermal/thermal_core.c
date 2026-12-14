@@ -1777,18 +1777,14 @@ static struct notifier_block thermal_pm_nb = {
 
 #if defined(CONFIG_MACH_XIAOMI_SDM845)
 /*
- * Xiaomi /sys/class/thermal/thermal_message, ported from the beryllium 4.19
- * kernel. The vendor thermal-engine picks its profile from sconfig
- * (thermal-engine-sdm845-map.conf: 10 = nolimits) but re-reads it only on an
- * inotify modify event, which nothing sends on non-MIUI ROMs; without the node
- * it stays on profile 0 (big cores capped from 35 C xo_therm, GPU 414 MHz).
+ * Xiaomi thermal_message node, ported from 4.19. thermal-engine takes its
+ * profile from sconfig and only reads it again on an inotify modify event.
  */
 static struct device thermal_message_dev;
 /*
- * Boot profile for the thermal-engine map: 9 = tgame (big cores capped at 2.32 GHz,
- * CPU/GPU rules at 51 C xo) is the balanced default; 10 = nolimits ran the battery
- * into ColorOS' "phone is hot" notice (46 C) in daily use. Write 10 to sconfig for
- * full speed, 0 is the very conservative stock profile (caps from 35 C).
+ * Boot profile of the thermal-engine map. 9 (tgame) caps the big cores at
+ * 2.32 GHz and is the balanced default, 10 (nolimits) runs hot in daily use, 0
+ * is the stock profile.
  */
 static atomic_t switch_mode = ATOMIC_INIT(9);
 static atomic_t temp_state = ATOMIC_INIT(0);

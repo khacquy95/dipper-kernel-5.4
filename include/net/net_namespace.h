@@ -71,7 +71,7 @@ struct net {
 	spinlock_t		nsid_lock;
 	atomic_t		fnhe_genid;
 
-	atomic64_t		net_cookie; /* written once (AKEDORE Neo: upstream v5.7 netns cookie) */
+	atomic64_t		net_cookie; /* written once */
 
 	struct list_head	list;		/* list of network namespaces */
 	struct list_head	exit_list;	/* To linked to call pernet exit

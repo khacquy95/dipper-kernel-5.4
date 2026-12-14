@@ -244,9 +244,9 @@ static int rcu_print_task_stall(struct rcu_node *rnp)
  * traces are more accurate because they are printed by the target CPU.
  */
 /*
- * UMRSRN: arm64 5.4 has no NMI backtrace, so a stalled CPU only gets "Task dump" (the idle task's stale stack).
- * The early-boot hang on beryllium (CPU0 stuck after the WLED probe) still answers irq_work IPIs, so ask it over a
- * normal async IPI for show_regs() of the interrupted context, and report which irq fires most on it.
+ * arm64 has no NMI backtrace in 5.4, so a stalled CPU only shows a stale
+ * stack. If it still takes IPIs, ask it for show_regs() and report which irq
+ * fires most on it.
  */
 #include <linux/irq.h>
 #include <asm/irq_regs.h>

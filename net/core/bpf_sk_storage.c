@@ -843,8 +843,9 @@ BPF_CALL_4(bpf_sk_storage_get, struct bpf_map *, map, struct sock *, sk,
 {
 	struct bpf_sk_storage_data *sdata;
 
-	/* AKEDORE Neo: upstream v5.10 - the verifier now accepts any sk pointer (cgroup skb's skb->sk is a sock_common),
-	 * so request / timewait socks are refused here (they have no sk_bpf_storage).
+	/*
+	 * The verifier accepts any sk pointer, so refuse request and timewait
+	 * socks here. They have no sk_bpf_storage.
 	 */
 	if (!sk || !sk_fullsock(sk) || flags > BPF_SK_STORAGE_GET_F_CREATE)
 		return (unsigned long)NULL;
@@ -909,7 +910,7 @@ const struct bpf_func_proto bpf_sk_storage_get_proto = {
 	.arg4_type	= ARG_ANYTHING,
 };
 
-/* AKEDORE Neo: upstream v5.10 f7c917ba11a6 - bpf_sk_storage_get() from cgroup sock programs (ctx is 'struct sock') */
+/* bpf_sk_storage_get() for cgroup sock programs, see f7c917ba11a6 */
 const struct bpf_func_proto bpf_sk_storage_get_cg_sock_proto = {
 	.func		= bpf_sk_storage_get,
 	.gpl_only	= false,

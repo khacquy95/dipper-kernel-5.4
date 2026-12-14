@@ -2307,8 +2307,9 @@ static bool may_access_direct_pkt_data(struct bpf_verifier_env *env,
 	}
 }
 
-/* AKEDORE Neo: read/write into a memory region (PTR_TO_MEM = BPF ringbuf sample) with possible variable offset, upstream
- * v5.8 457f44363a88 check_mem_region_access(); 5.4 map value / packet checks are left as they are.
+/*
+ * Check access to a memory region (PTR_TO_MEM) with a possible variable
+ * offset, see 457f44363a88.
  */
 static int __check_mem_region_access(struct bpf_verifier_env *env, int off,
 				     int size, u32 mem_size,
